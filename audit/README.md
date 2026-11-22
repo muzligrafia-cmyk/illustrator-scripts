@@ -1,5 +1,15 @@
 # Audit v3.6
-Adobe Illustrator script that acts as a janitor; cross-checks all vector data prior to sending it to laser cutting against a database of preset RGB values to see if it's compliant with the laser cutter colors. It flags improper colours, illegal fills, unsplit compounds, empty compounds, invisible paths and wrong pink-green color pairings regarding inner-outer cut hierarchy. Non-compliant elements are flagged as blue for the user to manually check.
+Adobe Illustrator script that acts as a janitor; cross-checks all vector data prior to sending it to laser cutting against a database of preset RGB values to see if it's compliant with the laser cutter colors. It flags improper colours, illegal fills, unsplit compounds, empty compounds, invisible paths and wrong pink-green color pairings regarding inner-outer cut hierarchy. Non-compliant elements are flagged as blue for the user to manually check. After the script is run, it outputs a ScriptAlert containing information whether the selected artwork is laser compliant or if anything was flagged.
+
+The script checks for five individual RGB colors – the script will flag everything in a CMYK document as non-compliant.
+
+1. GREEN: 0, 255, 0 – Inner (primary) cuts simple closed paths or open paths. This is stroke only.
+2. PINK: 255, 0, 255 – Outer (secondary) cuts that are either the outer contours of compound paths, or any closed path that nests other paths inside that aren't explicitly marked as RED, BLUE or BLACK. This is stroke only.
+3. RED: 255, 0, 0, – Scoring lines. This is stroke only.
+4. BLUE: 0, 0, 255 – Perforation lines. This is stroke only.
+5. BLACK: 0, 0, 0 – Laser markings (superficial laser burning) or engraving. This applies both to strokes or solid fills.
+
+NOTE: the pairing check only "sees" what's selected. Select the whole part (outer cut + all its holes), or the check can't know what's inside what.
 
 Previous changelog:
 
@@ -19,14 +29,3 @@ So: part = pink, its holes = green, a part inside a hole = pink if it has holes 
 
 # v3.6:
 Wrong-pairing highlight changed from deep orange to neon blue (0, 255, 255).
-
-NOTE: the pairing check only "sees" what's selected. Select the whole part (outer cut + all its holes), or the check can't know what's inside what.
-
----
-
-Currently the script checks for five individual RGB colors:
-1. GREEN: 0, 255, 0 – Inner (primary) cuts simple closed paths or open paths. This is stroke only.
-2. PINK: 255, 0, 255 – Outer (secondary) cuts that are either the outer contours of compound paths, or any closed path that nests other paths inside that aren't explicitly marked as RED, BLUE or BLACK. This is stroke only.
-3. RED: 255, 0, 0, – Scoring lines. This is stroke only.
-4. BLUE: 0, 0, 255 – Perforation lines. This is stroke only.
-5. BLACK: 0, 0, 0 – Laser markings (superficial laser burning) or engraving. This applies both to strokes or solid fills.
