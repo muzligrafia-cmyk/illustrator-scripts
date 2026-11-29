@@ -36,6 +36,11 @@ Keep the files within a folder together.
 | [embed-raster-images](embed-raster-images) | Embeds linked raster images |
 | [sort-images-by-effective-ppi](sort-images-by-effective-ppi) | Sorts images into layers by effective PPI |
 
+## Nesting
+| Folder | What it does |
+|---|---|
+| [Nest4Cuts](Nest4Cuts) | Two separate tools that arrange parts for laser cutting (need Node.js) |
+
 ## Other
 | Folder | What it does |
 |---|---|
