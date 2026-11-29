@@ -1,1 +1,42 @@
-# illustrator-scripts
+# Illustrator scripts
+
+My Adobe Illustrator tools, one folder each. Open a folder for details.
+Keep the files within a folder together.
+
+## Laser and print
+| Folder | What it does |
+|---|---|
+| [audit](audit) | Checks artwork for laser colour compliance and flags problems |
+| [Cleanup](Cleanup) | Cleans vector data before laser cutting (specks, duplicate lines) |
+| [distill](distill) | Flattens overlapping artwork to its visible parts (3 steps, needs Node.js) |
+| [prep-and-recolor](prep-and-recolor) | Sets laser line colours and pink/green cuts |
+| [laser-colors](laser-colors) | Hotkeys for scoring, perforation, marking and engraving colours |
+| [print-markings-for-laser-cutting](print-markings-for-laser-cutting) | Adds dots and a registration frame to printed pages |
+| [LED-layout-generator](LED-layout-generator) | Generates LED hole layouts (needs Node.js) |
+| [sumoisturize](sumoisturize) | Adds a grey-filled 1 mm inset copy of shapes |
+
+## Editing and layout
+| Folder | What it does |
+|---|---|
+| [crop-to-rectangle](crop-to-rectangle) | Permanently crops images to drawn rectangles |
+| [delete-off-artboard](delete-off-artboard) | Deletes objects that touch no artboard |
+| [paste-to-replace](paste-to-replace) | Replaces selected objects with copied artwork |
+| [find-and-replace](find-and-replace) | Finds and replaces live text |
+| [rearrange-artboards](rearrange-artboards) | Renumbers and grids artboards by visual order |
+| [rhinoselect](rhinoselect) | Rhino-style window and crossing selection |
+| [rhino-explode-for-illustrator](rhino-explode-for-illustrator) | Breaks paths into segments |
+| [exploded-axonometry](exploded-axonometry) | Makes exploded axonometric views or rows of layers |
+| [normalize](normalize) | Rebuilds compound paths |
+| [set-arial-regular-36pt](set-arial-regular-36pt) | Sets text to Arial Regular 36 pt |
+| [show-dimensions](show-dimensions) | Labels object sizes in mm |
+
+## Images
+| Folder | What it does |
+|---|---|
+| [embed-raster-images](embed-raster-images) | Embeds linked raster images |
+| [sort-images-by-effective-ppi](sort-images-by-effective-ppi) | Sorts images into layers by effective PPI |
+
+## Other
+| Folder | What it does |
+|---|---|
+| [miscellaneous](miscellaneous) | Third-party scripts, some edited, with credits |

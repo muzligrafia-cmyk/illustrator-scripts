@@ -1,0 +1,10 @@
+# laser-colors
+
+Applies laser colours to the selection with hotkeys (needs AutoHotkey v2; RGB documents only). Keep both files in the same folder.
+
+| Hotkey | Result |
+|---|---|
+| Alt+1 | Scoring: red stroke |
+| Alt+2 | Perforation: blue stroke |
+| Alt+3 | Marking: black stroke |
+| Alt+4 | Engraving: black fill |
