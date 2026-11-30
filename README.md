@@ -10,7 +10,7 @@ Keep the files within a folder together.
 | [Cleanup](Cleanup) | Cleans vector data before laser cutting (specks, duplicate lines) |
 | [distill](distill) | Flattens overlapping artwork to its visible parts (3 steps, needs Node.js) |
 | [prep-and-recolor](prep-and-recolor) | Sets laser line colours and pink/green cuts |
-| [laser-colors](laser-colors) | Hotkeys for scoring, perforation, marking and engraving colours |
+| [laser-colors](laser-colors) | Hotkeys for inner and outer cut, scoring, perforation, marking and engraving colours |
 | [print-markings-for-laser-cutting](print-markings-for-laser-cutting) | Adds dots and a registration frame to printed pages |
 | [LED-layout-generator](LED-layout-generator) | Generates LED hole layouts (needs Node.js) |
 | [sumoisturize](sumoisturize) | Adds a grey-filled 1 mm inset copy of shapes |

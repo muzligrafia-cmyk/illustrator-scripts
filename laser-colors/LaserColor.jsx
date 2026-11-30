@@ -1,12 +1,14 @@
 /*
-    LASER COLOR  for Adobe Illustrator                                       v1.0
+    LASER COLOR  for Adobe Illustrator                                       v1.1
     ------------------------------------------------------------------------------
     One-key laser colours for the selection.
 
-      Alt+1   score        stroke 255,0,0   (red),   no fill
-      Alt+2   perforation  stroke 0,0,255   (blue),  no fill
-      Alt+3   marking      stroke 0,0,0     (black), no fill
-      Alt+4   engraving    fill   0,0,0     (black), no stroke
+      Alt+0      inner cut    stroke 0,255,0   (green), no fill   (tap once)
+      Alt+0 x2   outer cut    stroke 255,0,255 (pink),  no fill   (tap twice quickly)
+      Alt+1      score        stroke 255,0,0   (red),   no fill
+      Alt+2      perforation  stroke 0,0,255   (blue),  no fill
+      Alt+3      marking      stroke 0,0,0     (black), no fill
+      Alt+4      engraving    fill   0,0,0     (black), no stroke
 
     Strokes keep their existing weight; objects that had no stroke get 1 pt.
     Groups and compound paths are recoloured all the way down. Locked or hidden
@@ -25,10 +27,12 @@
     if (typeof LASER_MODE !== "undefined") { try { LASER_MODE = undefined; } catch (e0) {} }
 
     var MODES = {
-        score:   { rgb: [255, 0, 0], stroke: true },
-        perf:    { rgb: [0, 0, 255], stroke: true },
-        mark:    { rgb: [0, 0, 0],   stroke: true },
-        engrave: { rgb: [0, 0, 0],   stroke: false }
+        inner:   { rgb: [0, 255, 0],   stroke: true },
+        outer:   { rgb: [255, 0, 255], stroke: true },
+        score:   { rgb: [255, 0, 0],   stroke: true },
+        perf:    { rgb: [0, 0, 255],   stroke: true },
+        mark:    { rgb: [0, 0, 0],     stroke: true },
+        engrave: { rgb: [0, 0, 0],     stroke: false }
     };
 
     var skipped = 0;          // images, symbols etc. that can't take a laser colour
@@ -36,7 +40,7 @@
 
     function main() {
         if (!MODES.hasOwnProperty(mode)) {
-            alert("Run this through the Alt+1 to Alt+4 hotkeys.", TITLE);
+            alert("Run this through the Alt+0 to Alt+4 hotkeys.", TITLE);
             return;
         }
         if (app.documents.length === 0) return;
