@@ -4,6 +4,22 @@ All notable changes to Nest For Cuts Two - Electric Boogaloo.
 
 ## 2026-12-01
 
+### Added
+- **One click.** `NestForCuts_OneClick.jsx` runs step 1 (with its panel),
+  starts the engine minimized in the background (through two small batch
+  files; not VBScript, which Windows is phasing out), shows a small
+  "Nesting… X s" window while it waits, then runs step 3 automatically. One script, one
+  final alert. If Node.js is missing, the engine fails or it doesn't finish
+  in time, an alert says so instead of hanging. The three separate steps
+  still work as before.
+- **Fill existing sheets** (Current document only, ticked by default). New
+  parts first go into the gaps and holes on sheets already in the file with
+  the same paper and machine size. A sheet counts only while its label is
+  still on the Labels layer, so sheets whose labels were deleted (i.e. cut)
+  are left alone. Parts already on a sheet never move. New sheets carry on
+  the numbering ("Kraft (2)" exists, so the next is "Kraft (3)"; unsorted
+  "Sheet N" artboards too). Auto rotation only counts new sheets.
+
 ### Fixed
 - **Large Canvas documents** (an artboard over 5.77 m). Illustrator stores every
   size at 1/10 in them, so spacing, margins, sheet sizes, labels, Cleanup's
@@ -11,6 +27,18 @@ All notable changes to Nest For Cuts Two - Electric Boogaloo.
   the document's scale factor to the engine, and steps 2 and 3 use it.
 - "New document" is blocked for Large Canvas files (with a message), because
   the parts would change size when copied across. Use "Current document".
+- The "Nesting… X s" counter could stay on screen after one-click finished.
+  It's now hidden, closed and the screen redrawn as soon as nesting ends,
+  and closed again after step 3 as a backup.
+- One-click fell back to "now run 2_RunNest" in real Illustrator: the one-click
+  request was lost when step 1 hands itself back to Illustrator to run a
+  moment later. It now travels along with that handoff.
+
+### Changed
+- Default rotation is 45° steps (90°, 10° and Auto are still in the panel).
+- Default machine is Trotec 300; GCC (Mercury III) is kept as a legacy option.
+- The engine writes its result in one go (temporary file, then renamed), so
+  a script waiting for it can never read a half-written file.
 
 ## 2026-11-24
 

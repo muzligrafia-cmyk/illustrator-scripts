@@ -29,12 +29,16 @@ function nestExportMain() {
     catch (err) { alert("1_ExportForNest stopped with an error:\n" + err.message + (err.line ? "\n(line " + err.line + ")" : "")); }
 }
 function nestExportInner() {
+    // One-click mode? Read the flag and clear it at once, so a cancelled run
+    // can't leave it switched on for a later normal step 1.
+    var oneClick = $.global.__NEST_ONECLICK || null;
+    $.global.__NEST_ONECLICK = null;
     var PT_PER_MM = 2.834645669291339;
     var CFG = {
         // Add or change machines here: name shown in the panel, sheet width
         // and height in millimetres (horizontal).
         MACHINES: [
-            { name: "GCC (Mercury III)",        w: 630,  h: 450 },
+            { name: "GCC (Mercury III, legacy)", w: 630, h: 450 },
             { name: "Trotec 300",               w: 700,  h: 430 },
             { name: "D\u00F6mpi (Trotec 400)",  w: 1010, h: 610 }
         ],
@@ -62,7 +66,7 @@ function nestExportInner() {
     // =========================================================================
     // Settings panel (remembers your last choices)
     // =========================================================================
-    var prefs = { machine: 0, output: "new", label: "box", overlaps: true, sortPaper: true, recolour: true, cleanup: false, rotStep: 90, normalize: true };
+    var prefs = { machine: 1, output: "new", label: "box", overlaps: true, sortPaper: true, recolour: true, cleanup: false, rotStep: 45, normalize: true, fillExisting: true };
     (function loadPrefs() {
         var f = new File(CFG.PREFS_FILE);
         if (!f.exists) return;
@@ -98,6 +102,11 @@ function nestExportInner() {
     var pO = panel("Put the sheets in");
     var rCur = radio(pO, "Current document", prefs.output === "current");
     var rNew = radio(pO, "New document (your design stays untouched)", prefs.output !== "current");
+    var cbFill = pO.add("checkbox", undefined, "Fill existing sheets (same paper and machine, label still on)");
+    try { cbFill.graphics.font = ScriptUI.newFont("dialog", "REGULAR", 14); } catch (e) {}
+    cbFill.value = !!prefs.fillExisting;
+    function syncFill() { cbFill.enabled = rCur.value; }
+    rCur.onClick = syncFill; rNew.onClick = syncFill; syncFill();
     var pL = panel("Keep the label corner free as");
     var rBox = radio(pL, "Text box area only", prefs.label !== "strip");
     var rStrip = radio(pL, "Full-width strip", prefs.label === "strip");
@@ -141,6 +150,7 @@ function nestExportInner() {
 
     for (m = 0; m < rM.length; m++) if (rM[m].value) prefs.machine = m;
     prefs.output = rCur.value ? "current" : "new";
+    prefs.fillExisting = cbFill.value;
     if (SF !== 1 && prefs.output === "new") {
         alert("This file is a Large Canvas document (an artboard over 5.77 m).\n\n" +
               "\"New document\" can't be used from it yet, because the parts would change size " +
@@ -159,7 +169,8 @@ function nestExportInner() {
                     '","overlaps":' + (prefs.overlaps ? "true" : "false") +
                     ',"sortPaper":' + (prefs.sortPaper ? "true" : "false") + ',"cleanup":' + (prefs.cleanup ? "true" : "false") +
                     ',"recolour":' + (prefs.recolour ? "true" : "false") +
-                    ',"rotStep":' + prefs.rotStep + ',"normalize":' + (prefs.normalize ? "true" : "false") + "}");
+                    ',"rotStep":' + prefs.rotStep + ',"normalize":' + (prefs.normalize ? "true" : "false") +
+                    ',"fillExisting":' + (prefs.fillExisting ? "true" : "false") + "}");
             f.close();
         } catch (e) {}
     })();
@@ -353,7 +364,9 @@ function nestExportInner() {
         } else if (tn === "TextFrame") {
             // Live text is never carried onto the sheets (only outlined text,
             // which is just black shapes by then). Counted for the final alert.
-            textSkipped++;
+            // On an existing sheet it just takes up space.
+            if (readingSheet) info.rings.push({ c: "other", z: true, o: info.obj++, p: boundsRing(item.geometricBounds) });
+            else textSkipped++;
         } else {
             var names = { PlacedItem: "linked image", RasterItem: "embedded image", SymbolItem: "symbol (expand it)",
                           PluginItem: "blend / effect object (expand it)", MeshItem: "gradient mesh", GraphItem: "graph" };
@@ -384,7 +397,7 @@ function nestExportInner() {
     var docLayers = doc.layers, nDL = docLayers.length, pi, it;
     for (pi = 0; pi < nDL; pi++) collectTop(docLayers[pi]);
 
-    var sources = [], textSkipped = 0;
+    var sources = [], textSkipped = 0, readingSheet = false;
     var sel = doc.selection, nSel = sel.length;          // read the selection once
     if (nSel) {
         for (pi = 0; pi < nSel; pi++) {
@@ -504,26 +517,182 @@ function nestExportInner() {
                     (CLEAN ? ',"paths":' + pathsJSON(info.paths) : "") + "}");
     }
 
+    // =========================================================================
+    // Existing sheets ("Fill existing sheets", Current document only).
+    // A sheet counts when its artboard is this machine's size and its label
+    // is still on the Labels layer (labels are deleted before cutting, so a
+    // sheet without one is treated as done). Everything on it is sent as
+    // outlines only, so the engine knows which spots are taken.
+    // =========================================================================
+    var abNamesJ = [], existingJ = [], nExisting = 0;
+    if (prefs.output === "current") {
+        var abs = doc.artboards, nAB = abs.length, ai;
+        for (ai = 0; ai < nAB; ai++) abNamesJ.push(esc(abs[ai].name));
+        if (prefs.fillExisting) {
+            var SW = MACH.w * PT_PER_MM / SF, SHt = MACH.h * PT_PER_MM / SF, ABTOL = 1.5 / SF, cands = [];   // in this document's units
+            for (ai = 0; ai < nAB; ai++) {
+                var ar = abs[ai].artboardRect;
+                if (Math.abs((ar[2] - ar[0]) - SW) < ABTOL && Math.abs((ar[1] - ar[3]) - SHt) < ABTOL)
+                    cands.push({ i: ai, r: ar, name: abs[ai].name, label: null, items: [] });
+            }
+            var labL = null;
+            for (ai = 0; ai < nDL; ai++) if (docLayers[ai].name === "Labels") labL = docLayers[ai];
+            if (cands.length && labL) {
+                var lk = labL.pageItems, nlk = lk.length, li, ci;
+                for (li = 0; li < nlk; li++) {
+                    if (lk[li].typename !== "TextFrame") continue;
+                    var lb = lk[li].geometricBounds, lx = (lb[0] + lb[2]) / 2, ly = (lb[1] + lb[3]) / 2;
+                    for (ci = 0; ci < cands.length; ci++) {
+                        var cr = cands[ci].r;
+                        if (!cands[ci].label && lx > cr[0] && lx < cr[2] && ly < cr[1] && ly > cr[3]) { cands[ci].label = lk[li].contents; break; }
+                    }
+                }
+                var sheetsUsed = [];
+                for (ci = 0; ci < cands.length; ci++) if (cands[ci].label) sheetsUsed.push(cands[ci]);
+                if (sheetsUsed.length) {
+                    var notOn = { "Labels": 1, "duplicates": 1, "UNFITTED": 1, "skipped": 1 }, ti, tb, tl;
+                    for (ti = 0; ti < topItems.length; ti++) {
+                        var t0 = topItems[ti];
+                        try {
+                            if (t0.hidden) continue;
+                            var tnote = t0.note; if (tnote && tnote.indexOf("NEST_") === 0) continue;   // being nested now
+                            tl = t0.layer; if (!tl.visible || notOn[tl.name]) continue;
+                            tb = t0.geometricBounds;
+                        } catch (e) { continue; }
+                        for (ci = 0; ci < sheetsUsed.length; ci++) {
+                            var sr = sheetsUsed[ci].r;
+                            if (tb[0] < sr[2] && tb[2] > sr[0] && tb[1] > sr[3] && tb[3] < sr[1]) sheetsUsed[ci].items.push(t0);
+                        }
+                    }
+                    var keepClean = CLEAN; CLEAN = false; readingSheet = true;
+                    for (ci = 0; ci < sheetsUsed.length; ci++) {
+                        var su = sheetsUsed[ci], ij = [];
+                        for (ti = 0; ti < su.items.length; ti++) {
+                            var sinfo = newInfo();
+                            try { readItem(su.items[ti], sinfo); } catch (e) {
+                                try { sinfo.rings.push({ c: "other", z: true, o: 0, p: boundsRing(su.items[ti].geometricBounds) }); } catch (e2) {}
+                            }
+                            if (sinfo.rings.length) ij.push('{"rings":' + ringsJSON(sinfo.rings) + "}");
+                        }
+                        existingJ.push('{"ab":' + su.i + ',"name":' + esc(su.name) + ',"label":' + esc(su.label) +
+                                       ',"rect":[' + num(su.r[0]) + "," + num(su.r[1]) + "," + num(su.r[2]) + "," + num(su.r[3]) + '],"items":[' + ij.join(",") + "]}");
+                        nExisting++;
+                    }
+                    CLEAN = keepClean; readingSheet = false;
+                }
+            }
+        }
+    }
+
     var json = '{"version":2,"settings":{' +
         '"machine":' + esc(MACH.name) + ',"sheetWmm":' + MACH.w + ',"sheetHmm":' + MACH.h +
         ',"output":"' + prefs.output + '","labelMode":"' + prefs.label + '","overlaps":' + (prefs.overlaps ? "true" : "false") +
         ',"sortPaper":' + (prefs.sortPaper ? "true" : "false") + ',"cleanup":' + (prefs.cleanup ? "true" : "false") +
         ',"recolour":' + (prefs.recolour ? "true" : "false") +
+        ',"fillExisting":' + (prefs.fillExisting ? "true" : "false") +
         ',"sourceDoc":' + esc(doc.name) + ',"scaleFactor":' + SF + '},' +
         '"spacingMM":' + CFG.SPACING + ',"marginMM":' + CFG.MARGIN + ',"rotationStep":' + prefs.rotStep +
-        ',"timeLimitS":' + CFG.TIME_LIMIT_S + ',"textSkipped":' + textSkipped + ',"items":[' + itemsJ.join(",") + "]}";
+        ',"timeLimitS":' + CFG.TIME_LIMIT_S + ',"textSkipped":' + textSkipped +
+        ',"artboardNames":[' + abNamesJ.join(",") + '],"existingSheets":[' + existingJ.join(",") + ']' +
+        ',"items":[' + itemsJ.join(",") + "]}";
 
     var f = new File(CFG.OUT_FILE);
     f.encoding = "UTF-8";
     if (!f.open("w")) { alert("Could not write " + CFG.OUT_FILE); return; }
     f.write(json); f.close();
 
+    // One-click mode (started from NestForCuts_OneClick.jsx): run the engine
+    // and step 3 straight away instead of showing this step's alert.
+    if (oneClick) { runOneClick(oneClick.dir); return; }
+
     alert("Exported " + itemsJ.length + " object(s) for " + MACH.name + ":\n" +
           "  " + nParts + " part(s)\n" +
           "  " + nLines + " loose line object(s)\n" +
           (textSkipped ? "  " + textSkipped + " live text box(es) left out (outline text to keep it)\n" : "") +
+          (nExisting ? "  " + nExisting + " existing sheet(s) with gaps to fill first\n" : "") +
           (nOdd ? "  " + nOdd + " object(s) with something unexpected (listed after step 3)\n" : "") +
           "\nNext: double-click 2_RunNest, then run 3_ApplyNest.jsx.");
+
+    // =========================================================================
+    // ONE CLICK: start the engine hidden, wait for it, then run step 3
+    // =========================================================================
+    function runOneClick(dir) {
+        var desk = Folder.desktop.fsName;
+        var inFile = desk + "\\nest_input.json", outFile = desk + "\\nest_result.json";
+        var logFile = desk + "\\nest_log.txt", doneFile = desk + "\\nest_done.txt";
+        var engine = new File(dir + "/nest.js"), apply = new File(dir + "/3_ApplyNest.jsx");
+        if (!engine.exists || !apply.exists) {
+            alert("One click needs nest.js and 3_ApplyNest.jsx in the same folder as NestForCuts_OneClick.jsx:\n" + dir); return;
+        }
+        // leftovers from an earlier run would look like a finished one
+        var old = [outFile, logFile, doneFile, outFile + ".part"];
+        for (var k = 0; k < old.length; k++) { var of = new File(old[k]); if (of.exists) of.remove(); }
+
+        // Two tiny batch files: the first opens the second minimized and closes
+        // at once; the second runs Node, then leaves nest_done.txt on the
+        // Desktop (whether Node worked or not). Plain batch files, because
+        // Windows is phasing out VBScript.
+        var tmp = Folder.temp.fsName;
+        var runBat = new File(tmp + "/nest_oneclick_run.bat"), startBat = new File(tmp + "/nest_oneclick_start.bat");
+        function writeBat(fl, lines) {
+            fl.encoding = "UTF-8"; fl.lineFeed = "Windows";
+            if (!fl.open("w")) return false;
+            fl.write(lines.join("\r\n") + "\r\n"); fl.close(); return true;
+        }
+        var okRun = writeBat(runBat, [
+            "@echo off",
+            "title Nest for Cuts - nesting",
+            'node "' + engine.fsName + '" "' + inFile + '" "' + outFile + '" > "' + logFile + '" 2>&1',
+            'echo done> "' + doneFile + '"',
+            "exit"
+        ]);
+        var okStart = writeBat(startBat, ["@echo off", 'start "" /min "' + runBat.fsName + '"', "exit"]);
+        if (!okRun || !okStart) { alert("Couldn't write the launcher in " + tmp); return; }
+        if (!startBat.execute()) { alert("Couldn't start the nesting engine (the launcher didn't run)."); return; }
+
+        // wait, with a small progress window
+        var LIMIT_S = CFG.TIME_LIMIT_S + 120, t0 = new Date().getTime(), done = new File(doneFile), win = null, txt = null;
+        try {
+            win = new Window("palette", "Nest for Cuts");
+            win.margins = 20;
+            txt = win.add("statictext", undefined, "Nesting\u2026 0 s");
+            txt.preferredSize = [260, 24];
+            try { txt.graphics.font = ScriptUI.newFont("dialog", "BOLD", 15); } catch (e) {}
+            win.show();
+        } catch (e) { win = null; }
+        var secs = 0;
+        while (!done.exists) {
+            $.sleep(250);
+            secs = Math.round((new Date().getTime() - t0) / 1000);
+            if (win) { try { txt.text = "Nesting\u2026 " + secs + " s"; win.update(); } catch (e) {} }
+            if (secs > LIMIT_S) break;
+        }
+        // Illustrator often ignores a plain close() on a palette while a
+        // script is still busy, so: hide, close, redraw (and again after step 3).
+        function closeWin() {
+            if (!win) return;
+            try { win.hide(); } catch (e) {}
+            try { win.close(); } catch (e) {}
+            win = null;
+            try { app.redraw(); } catch (e) {}
+        }
+        closeWin();
+
+        var res = new File(outFile);
+        if (!res.exists) {
+            var log = "";
+            var lf = new File(logFile);
+            if (lf.exists) { lf.encoding = "UTF-8"; lf.open("r"); log = lf.read(); lf.close(); }
+            if (!done.exists) alert("The nesting engine didn't finish within " + LIMIT_S + " s.\nYou can still double-click 2_RunNest, then run 3_ApplyNest.jsx.");
+            else if (/not recognized|not found|ENOENT/i.test(log)) alert("Node.js doesn't seem to be installed (or isn't on the PATH).\n\n" + log.substr(0, 400));
+            else alert("The nesting engine stopped without a result:\n\n" + (log ? log.substr(0, 600) : "(no message)"));
+            return;
+        }
+        try { runBat.remove(); startBat.remove(); } catch (e) {}
+        // step 3, run straight away (no second deferral needed: we are already deferred)
+        $.global.__NEST_APPLY_NOW = true;
+        try { $.evalFile(apply); } finally { closeWin(); }
+    }
 }
 
 // Run via a deferred BridgeTalk message (same as 3_ApplyNest.jsx): when the
@@ -536,9 +705,17 @@ if ($.global.__NEST_EXPORT_NOW) {
 } else if (typeof BridgeTalk === "undefined") {
     nestExportMain();
 } else {
+    // The deferred run may happen in a different script engine, so the
+    // one-click request has to travel inside the message itself.
+    var ocPart = "";
+    if ($.global.__NEST_ONECLICK && $.global.__NEST_ONECLICK.dir) {
+        ocPart = '$.global.__NEST_ONECLICK = { dir: decodeURI("' +
+                 encodeURI($.global.__NEST_ONECLICK.dir).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '") }; ';
+        $.global.__NEST_ONECLICK = null;
+    }
     var bt = new BridgeTalk();
     bt.target = "illustrator";
-    bt.body = '$.global.__NEST_EXPORT_NOW = true; $.evalFile(new File("' + new File($.fileName).absoluteURI + '"));';
+    bt.body = ocPart + '$.global.__NEST_EXPORT_NOW = true; $.evalFile(new File("' + new File($.fileName).absoluteURI + '"));';
     bt.onError = function (errObj) { alert("1_ExportForNest failed to run: " + errObj.body); };
     bt.send();
 }
