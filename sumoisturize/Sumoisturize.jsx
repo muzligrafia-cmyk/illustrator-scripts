@@ -33,8 +33,12 @@ function offsetInsetAndFill() {
         greyFill.red = 218; greyFill.green = 218; greyFill.blue = 218;
     }
 
+    // Large Canvas documents (artboards over 5.77 m) store every size at 1/10;
+    // SF is 10 there and 1 in normal documents, so sizes below are divided by it.
+    var SF = 1;
+    try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
     var OFFSET_MM = -1.0;
-    var offsetPts = OFFSET_MM * 2.83465;  // 1 mm = 2.83465 pt
+    var offsetPts = OFFSET_MM * 2.83465 / SF;  // 1 mm = 2.83465 pt (in this document's units)
 
     // Live Offset Path effect XML.
     // IMPORTANT: the only keys Illustrator recognises are:

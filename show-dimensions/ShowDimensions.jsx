@@ -16,8 +16,12 @@
 
     var PT_TO_MM = 25.4 / 72; // 1 pt = 25.4/72 mm
 
+    // Large Canvas documents (artboards over 5.77 m) store every size at 1/10.
+    // SF is 10 there and 1 in normal documents; it's read from the document in Main.
+    var SF = 1;
+
     function ptToMm(pt) {
-        return pt * PT_TO_MM;
+        return pt * SF * PT_TO_MM;
     }
 
     function round2(n) {
@@ -41,8 +45,8 @@
      * The label sits 14 pt above the top edge of the object.
      */
     function addLabel(doc, bounds, labelText) {
-        var GAP_PT   = 14;   // gap between object top and label baseline
-        var FONT_PT  = 18;   // label font size
+        var GAP_PT   = 14 / SF;   // gap between object top and label baseline
+        var FONT_PT  = 18 / SF;   // label font size
 
         var left   = bounds[0];
         var top    = bounds[1]; // highest y in Illustrator coords (larger = higher)
@@ -95,6 +99,7 @@
 
     var doc = app.activeDocument;
     var sel = doc.selection;
+    try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
 
     if (!sel || sel.length === 0) {
         alert("Nothing is selected.\nPlease select one or more objects and run the script again.");

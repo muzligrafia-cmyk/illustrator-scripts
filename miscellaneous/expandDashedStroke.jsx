@@ -73,6 +73,13 @@ $.localize = true ;
   * @param {Function} callback test function
   * @return {Array}
 */
+// Large Canvas documents (artboards over 5.77 m) store every size at 1/10;
+// returns their scale factor (10 there, 1 normally) so fixed sizes can be divided by it.
+function docScale(doc) {
+  try { if (doc.scaleFactor > 0) return doc.scaleFactor ; } catch(eSF) {}
+  return 1 ;
+}
+
 function filterItems(targetItems, callback) {
   var res = [] ;
   for(var i = 0, len = targetItems.length ; i < len ; i++) {
@@ -113,7 +120,7 @@ function expandDottedStroke(doc, targetItem) {
     if(positionDot.strokeCap != StrokeCap.ROUNDENDCAP) {
       positionDot.strokeCap = StrokeCap.ROUNDENDCAP ;
     }
-    positionDot.strokeWidth = 0.01 ; // avoid overlapping
+    positionDot.strokeWidth = 0.01 / docScale(doc) ; // avoid overlapping
     doc.selection = [positionDot] ;
     app.executeMenuCommand('OffsetPath v22') ; // Outline Stroke
     positionDot = workspaceGroup.compoundPathItems[0] ;
@@ -152,7 +159,7 @@ function expandDashedStroke(doc, targetItem, tempColor) {
 
   var pathfinderGroup = originalPath.layer.groupItems.add() ;
   pathfinderGroup.move(originalPath, ElementPlacement.PLACEBEFORE) ;
-  var maskWidth = originalPath.strokeWidth + 1 ;
+  var maskWidth = originalPath.strokeWidth + 1 / docScale(doc) ;
 
   // object to fill dash
   var dashPath = originalPath.duplicate(pathfinderGroup, ElementPlacement.PLACEATEND) ;

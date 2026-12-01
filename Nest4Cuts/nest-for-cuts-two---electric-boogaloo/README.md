@@ -9,3 +9,5 @@ User also has the option to fully opt out from using material names and swatches
 The script also accounts for layer order and overlaps, so the user doesn't have to actually group scoring, perforation, marks or engraving to their respective cut shapes anymore.
 
 Running the script takes a hot second for larger objects, but most of the calculation is done in Node.
+
+In a Large Canvas document (an artboard over 5.77 m), choose "Current document" in step 1. "New document" is blocked there, because the parts would change size when copied into the new file.

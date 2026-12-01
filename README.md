@@ -3,6 +3,8 @@
 My Adobe Illustrator tools, one folder each. Open a folder for details.
 Keep the files within a folder together.
 
+The scripts work in Large Canvas documents too (files with an artboard over 5.77 m), where Illustrator stores every size at 1/10. The one exception: Nest For Cuts Two can't build its sheets in a new document from a Large Canvas file, so use "Current document" there.
+
 ## Laser and print
 | Folder | What it does |
 |---|---|

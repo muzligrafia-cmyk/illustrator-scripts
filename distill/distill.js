@@ -69,6 +69,15 @@ try { data = JSON.parse(fs.readFileSync(inFile, 'utf8')); }
 catch (e) { fail('Could not read ' + inFile + '\n  ' + e.message); }
 if (!data || !Array.isArray(data.items)) fail('This file does not look like a distill.json made by 1_DistillExport.jsx.');
 
+// Large Canvas documents (artboards over 5.77 m) store every size at 1/10. Step 1 sends the
+// document's scale factor (10 there, 1 normally) so the limits above keep their real-world size.
+const SF = data.scaleFactor > 0 ? data.scaleFactor : 1;
+OPT.scale *= SF;
+OPT.curveTol /= SF;
+OPT.snapTol /= SF;
+OPT.minPieceLen /= SF;
+OPT.minRingArea /= SF * SF;   // an area: divided twice
+
 const outDir = path.dirname(inFile);
 const base = path.basename(inFile).replace(/\.json$/i, '');
 const resultFile = path.join(outDir, base + '_result.json');

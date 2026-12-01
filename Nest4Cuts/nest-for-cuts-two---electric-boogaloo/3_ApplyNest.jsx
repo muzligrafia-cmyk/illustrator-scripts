@@ -58,6 +58,18 @@ function nestApplyMain() {
     if (!src) { alert("Open \"" + S.sourceDoc + "\" first (the document you ran step 1 on)."); return; }
     app.activeDocument = src;
 
+    // Large Canvas documents (artboards over 5.77 m) store every size at 1/10.
+    // SF is 10 there and 1 in normal documents, so mm and pt values are divided by it.
+    var SF = 1;
+    try { if (src.scaleFactor > 0) SF = src.scaleFactor; } catch (eSF) {}
+    if ((S.scaleFactor || 1) !== SF) { alert("nest_result.json doesn't match this document. Run steps 1 and 2 again."); return; }
+    if (SF !== 1 && S.output === "new") {
+        alert("This file is a Large Canvas document (an artboard over 5.77 m), so \"New document\" can't be used. " +
+              "Run step 1 again and choose \"Current document\".");
+        return;
+    }
+    PT = PT / SF;
+
     // timing, shown at the bottom of the final alert
     var tLap = new Date().getTime(), laps = [];
     function lap(name, ms) {
@@ -245,7 +257,7 @@ function nestApplyMain() {
         try { p.filled = false; } catch (e) {}
         try { p.stroked = true; } catch (e) {}
         try { p.strokeColor = col; } catch (e) {}
-        try { p.strokeWidth = 1; } catch (e) {}
+        try { p.strokeWidth = 1 / SF; } catch (e) {}
     }
     function engrave(p) {                                   // #000 fill = engraving: exact RGB black, no outline
         try { p.stroked = false; } catch (e) {}
@@ -346,7 +358,7 @@ function nestApplyMain() {
     }
     function paintDuplicate(p) {
         p.stroked = true; p.strokeColor = yellow;
-        if (p.strokeWidth < 1) p.strokeWidth = 1;          // hairlines would stay invisible
+        if (p.strokeWidth < 1 / SF) p.strokeWidth = 1 / SF;  // hairlines would stay invisible (1 pt)
     }
     function moveDuplicate(item, holder) {
         var inCompound = false;
@@ -361,7 +373,7 @@ function nestApplyMain() {
         g.name = "Overlap " + (++markerN);
         var copy = g.pathItems.add();
         copy.setEntirePath(pts); copy.closed = false; copy.filled = false; copy.stroked = true;
-        copy.strokeColor = yellow; copy.strokeWidth = 1.5;
+        copy.strokeColor = yellow; copy.strokeWidth = 1.5 / SF;
         try { copy.strokeCap = StrokeCap.ROUNDENDCAP; } catch (e) {}
         copy.name = "Overlapping stretch";
         var minX = pts[0][0], maxX = pts[0][0], minY = pts[0][1], maxY = pts[0][1];
@@ -373,8 +385,8 @@ function nestApplyMain() {
         var r = Math.sqrt(w * w + h * h) / 2 + 2 * PT;
         if (r < 3 * PT) r = 3 * PT;
         var circle = g.pathItems.ellipse(cy + r, cx - r, 2 * r, 2 * r);
-        circle.filled = false; circle.stroked = true; circle.strokeColor = yellow; circle.strokeWidth = 1;
-        try { circle.strokeDashes = [4, 3]; } catch (e) {}
+        circle.filled = false; circle.stroked = true; circle.strokeColor = yellow; circle.strokeWidth = 1 / SF;
+        try { circle.strokeDashes = [4 / SF, 3 / SF]; } catch (e) {}
         circle.name = "Overlap marker";
     }
     // Returns the object (or null if the whole object was a speck)
@@ -549,7 +561,7 @@ function nestApplyMain() {
         tf.contents = res.sheets[i].label;
         var ca = tf.textRange.characterAttributes;
         if (font) ca.textFont = font;
-        ca.size = res.labelPt || 35;
+        ca.size = (res.labelPt || 35) / SF;
         ca.fillColor = black;
         try { ca.strokeColor = new NoColor(); } catch (e) {}
         var gb = tf.geometricBounds;
@@ -617,7 +629,7 @@ function nestApplyMain() {
         // --- Settings ---
         var IGNORE_LAYERS   = ["duplicates", "skipped"];
         var SKIP_LAYER_NAME = "skipped";
-        var PT_PER_MM  = 2.834645669;
+        var PT_PER_MM  = 2.834645669 / SF;
         var EDGE_TOL   = 0.05 * PT_PER_MM;  // points this close to an outline count as "on" it
         var CURVE_STEP = 0.25 * PT_PER_MM;  // how finely curves are measured
 
@@ -928,7 +940,7 @@ function nestApplyMain() {
             try { p.filled = false; } catch (e) { }
             try { p.stroked = true; } catch (e) { }
             try { p.strokeColor = color; } catch (e) { }
-            try { p.strokeWidth = 1; } catch (e) { }
+            try { p.strokeWidth = 1 / SF; } catch (e) { }
         }
 
         // Removes the outline from a black-filled engraving shape, keeps the fill

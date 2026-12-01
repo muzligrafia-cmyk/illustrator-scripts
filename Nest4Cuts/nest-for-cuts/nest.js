@@ -45,7 +45,10 @@ const CFG = {
   TIME_LIMIT_S:    IN.timeLimitS ?? 60,
   SORT_BY:         "area",
 };
-const PT = 2.834645669291339;
+// Large Canvas documents (artboards over 5.77 m) store every size at 1/10.
+// SF is 10 there and 1 in normal documents (sent by step 1), so mm values are divided by it.
+const SF = IN.scaleFactor > 0 ? IN.scaleFactor : 1;
+const PT = 2.834645669291339 / SF;   // mm -> document units
 const SPACING = CFG.SPACING_MM * PT, MARGIN = CFG.MARGIN_MM * PT, SP2 = SPACING * SPACING;
 const CANDTOL = CFG.CAND_TOL_MM * PT, GRID = CFG.PROBE_GRID_MM * PT;
 const SLMAX = CFG.SLIDE_MAX_MM * PT, SLMIN = CFG.SLIDE_MIN_MM * PT;
@@ -274,7 +277,8 @@ parts.sort((a,b) => CFG.SORT_BY==="height" ? b.h-a.h : CFG.SORT_BY==="width" ? b
 // Candidates
 // ---------------------------------------------------------------------------
 const candidates = [], candKeys = new Set();
-const candKey = (px,pt) => Math.round(px/0.5)*1e6 + Math.round(pt/0.5);
+const CAND_Q = 0.5 / SF;   // 0.5 pt rounding grid for spotting duplicate candidates
+const candKey = (px,pt) => Math.round(px/CAND_Q)*1e6 + Math.round(pt/CAND_Q);
 function addCandidate(px, pt) {
   if (px < 0) px = 0; if (pt < 0) pt = 0;
   if (px > usableW-1e-6 || pt > usableH-1e-6) return;

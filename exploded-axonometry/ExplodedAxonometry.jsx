@@ -35,6 +35,9 @@
     var SCRIPT_NAME   = "Exploded Axonometry";
     var MARGIN_FACTOR = 0.15;       // space between original and result (x artwork width)
     var PT_PER_MM     = 72 / 25.4;
+    // Large Canvas documents (artboards over 5.77 m) store every size at 1/10.
+    // SF is 10 there and 1 in normal documents; it's read from the document in main().
+    var SF            = 1;
 
     var DEFAULTS = {
         tilt: 30,          // degrees
@@ -622,6 +625,7 @@
             return;
         }
         var doc = app.activeDocument;
+        try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
         var sel = doc.selection;
         if (!sel || sel.length < 2) {
             alert("Select at least two objects (paths, compound paths or groups).");
@@ -868,7 +872,7 @@
             // Positions across the direction stay as they were, so the structure keeps its shape.
             if (settings.layout === 1) {
                 var rd = rowVector(settings.rowDir, settings.rowAngle);
-                var gapPt = settings.rowGapMm * PT_PER_MM;
+                var gapPt = settings.rowGapMm * PT_PER_MM / SF;
                 var ext = [];
                 for (i = 0; i < n; i++) {
                     ext.push(null);

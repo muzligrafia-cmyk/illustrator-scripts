@@ -21,6 +21,10 @@
 
     if (app.documents.length === 0) { alert("Open the document first."); return; }
     var doc = app.activeDocument;
+    // Large Canvas documents (artboards over 5.77 m) store every size at 1/10;
+    // SF is 10 there and 1 in normal documents, so sizes below are divided by it.
+    var SF = 1;
+    try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
 
     var f = new File(CFG.IN_FILE);
     if (!f.exists) { alert("Can't find " + CFG.IN_FILE + "\nRun 2_RunNest first."); return; }
@@ -102,7 +106,7 @@
                 if (!us.length) continue;
                 var ub = unionBounds(us);
                 for (var k = 0; k < us.length; k++) { us[k].translate(parkX - ub[0], stackY - ub[1]); us[k].move(ly, ElementPlacement.PLACEATEND); }
-                stackY -= (ub[1] - ub[3]) + CFG.SPACING_MM * PT_PER_MM;
+                stackY -= (ub[1] - ub[3]) + CFG.SPACING_MM * PT_PER_MM / SF;
                 unfN++;
             }
         });

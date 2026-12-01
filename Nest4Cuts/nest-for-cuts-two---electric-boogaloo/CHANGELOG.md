@@ -2,6 +2,16 @@
 
 All notable changes to Nest For Cuts Two - Electric Boogaloo.
 
+## 2026-12-01
+
+### Fixed
+- **Large Canvas documents** (an artboard over 5.77 m). Illustrator stores every
+  size at 1/10 in them, so spacing, margins, sheet sizes, labels, Cleanup's
+  tolerances and all 1 pt strokes came out 10 times too big. Step 1 now sends
+  the document's scale factor to the engine, and steps 2 and 3 use it.
+- "New document" is blocked for Large Canvas files (with a message), because
+  the parts would change size when copied across. Use "Current document".
+
 ## 2026-11-24
 
 ### Added

@@ -13,14 +13,19 @@
 
 // ── Unit conversion ───────────────────────────────────────
 
+// Large Canvas documents (artboards over 5.77 m) store every size at 1/10.
+// SF is 10 there and 1 in normal documents; real sizes are divided by it.
+var SF = 1;
+try { if (app.documents.length > 0 && app.activeDocument.scaleFactor > 0) SF = app.activeDocument.scaleFactor; } catch (eSF) {}
+
 function toPt(val, unit) {
     var factors = { 'px': 1, 'pt': 1, 'mm': 72/25.4, 'cm': 72/2.54, 'in': 72 };
-    return val * (factors[unit] || 1);
+    return val * (factors[unit] || 1) / SF;
 }
 
 function fromPt(pt, unit) {
     var factors = { 'px': 1, 'pt': 1, 'mm': 25.4/72, 'cm': 2.54/72, 'in': 1/72 };
-    return pt * (factors[unit] || 1);
+    return pt * SF * (factors[unit] || 1);
 }
 
 // ── Dialog ────────────────────────────────────────────────
@@ -365,7 +370,7 @@ function makeVisualGuide(doc, gT, gL, w, h) {
     var path = mLayer.pathItems.rectangle(gT, gL, w, h);
     path.filled      = false;
     path.stroked     = true;
-    path.strokeWidth = 1;
+    path.strokeWidth = 1 / SF;
     path.strokeDashes = [];
 
     var c = new RGBColor();

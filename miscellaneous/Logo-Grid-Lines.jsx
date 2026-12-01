@@ -48,6 +48,13 @@
 // SECTION 1: UTILITY FUNCTIONS
 // =================================================================
 
+// Line weight for the grid: 1 pt on screen. Large Canvas documents (artboards
+// over 5.77 m) store every size at 1/10, so it's divided by their scale factor.
+function gridStrokeWidth() {
+  try { if (app.activeDocument.scaleFactor > 0) return 1 / app.activeDocument.scaleFactor; } catch (eSF) {}
+  return 1;
+}
+
 // Function to create a new layer and return it
 function createNewLayer(layerName) {
   var doc = app.activeDocument;
@@ -432,7 +439,7 @@ function createGuideline(startX, startY, endX, endY, layer, existingLines) {
   var line = layer.pathItems.add();
   line.setEntirePath(newLine);
   line.stroked = true;
-  line.strokeWidth = 1; // Set line thickness to 1 pixel
+  line.strokeWidth = gridStrokeWidth(); // Set line thickness to 1 pixel
   // Create RGB black color
   var blackColor = new RGBColor();
   blackColor.red = 0;
@@ -474,7 +481,7 @@ function createCircleGuideline(
     radius * 2, // height
   );
   circle.stroked = true;
-  circle.strokeWidth = 1;
+  circle.strokeWidth = gridStrokeWidth();
   // Create RGB black color
   var blackColor = new RGBColor();
   blackColor.red = 0;
@@ -827,7 +834,7 @@ function addSquaresAtAnchorPoints(layer) {
           blackColor.green = 0;
           blackColor.blue = 0;
           square.strokeColor = blackColor; // Black stroke
-          square.strokeWidth = 1; // 1px stroke
+          square.strokeWidth = gridStrokeWidth(); // 1px stroke
         }
       }
     } else if (item.typename === "GroupItem") {

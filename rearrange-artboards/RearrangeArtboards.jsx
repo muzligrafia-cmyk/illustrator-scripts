@@ -13,7 +13,11 @@
     var n = abs.length;
     if (n < 2) { alert("There's only one artboard - nothing to rearrange."); return; }
 
-    var PT_PER_MM = 72 / 25.4;
+    // Large Canvas documents (artboards over 5.77 m) store every size at 1/10;
+    // SF is 10 there and 1 in normal documents, so sizes below are divided by it.
+    var SF = 1;
+    try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
+    var PT_PER_MM = 72 / 25.4 / SF;   // mm -> this document's units
     var PREF_FILE = new File(Folder.userData + "/RearrangeArtboards_prefs.txt");
     var PAIRS = { "[]": 1, "()": 1, "{}": 1, "<>": 1 };
 
@@ -78,8 +82,9 @@
         // column count = the longest row currently on the canvas
         var defCols = 1;
         for (var rc = 0; rc < rows.length; rc++) defCols = Math.max(defCols, rows[rc].items.length);
-        var defGap = saved ? saved.gap : detectGap(rows);
-        if (defGap === null) defGap = last ? last.gap : 10 * PT_PER_MM;
+        // Remembered gaps are kept in real points, so they mean the same in every document
+        var defGap = saved ? saved.gap / SF : detectGap(rows);
+        if (defGap === null) defGap = last ? last.gap / SF : 10 * PT_PER_MM;
         var defMove = src.move !== undefined ? src.move : true;
         var defMode = src.mode || "keep";
         var defSep = src.sep !== undefined ? src.sep : "_";
@@ -246,7 +251,7 @@
         }
 
         var p = {
-            cols: cols, gap: gap, move: moveArt, mode: mode,
+            cols: cols, gap: gap * SF, move: moveArt, mode: mode,
             sep: sepIn.text, style: style, startOn: startCb.value, startVal: startIn.text,
             base: nameIn.text,
             appOn: saved ? saved.appOn : false,
@@ -254,7 +259,7 @@
         };
         if (mode !== "keep") { p.appOn = true; p.appSep = sepIn.text; p.appStyle = style; }
         prefs[docKey] = p;
-        prefs["__last__"] = { cols: cols, gap: gap, move: moveArt, mode: mode, sep: p.sep, style: style,
+        prefs["__last__"] = { cols: cols, gap: gap * SF, move: moveArt, mode: mode, sep: p.sep, style: style,
                               startOn: p.startOn, startVal: p.startVal, base: p.base, appOn: false };
         savePrefs(prefs);
 

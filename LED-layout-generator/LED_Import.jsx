@@ -15,8 +15,7 @@ function main() {
     // temporary JSON files live on the Desktop
     var IN_FILE = new File(Folder.desktop + "/LED_layout_input.json");
     var OUT_FILE = new File(Folder.desktop + "/LED_layout_output.json");
-    var MM = 72 / 25.4;
-    var GAP_PT = 20 * MM; // space between side-by-side previews
+    var MM = 72 / 25.4;   // divided by the scale factor below, once the document is known
 
     function readJSON(f) {
         if (!f.exists) return null;
@@ -30,6 +29,12 @@ function main() {
     // ---------------- checks ----------------
     if (app.documents.length === 0) { alert("No document is open.", TITLE); return; }
     var doc = app.activeDocument;
+    // Large Canvas documents (artboards over 5.77 m) store every size at 1/10;
+    // SF is 10 there and 1 in normal documents, so sizes below are divided by it.
+    var SF = 1;
+    try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
+    MM = MM / SF;
+    var GAP_PT = 20 * MM; // space between side-by-side previews
 
     STEP = "reading the result files from the Desktop";
     var inp = readJSON(IN_FILE);
@@ -99,7 +104,7 @@ function main() {
     var B = out.boundsPt, shapeW = B.maxX - B.minX;
 
     var shapeH = B.maxY - B.minY;
-    var LABEL_PT = 24; // room above each preview for its label
+    var LABEL_PT = 24 / SF; // room above each preview for its label
 
     function drawVariant(parent, v, dx, dy, withOutline, withLabel) {
         var g = parent.groupItems.add();
@@ -111,7 +116,7 @@ function main() {
                 for (var q = 0; q < ring.length; q++) cs.push([ring[q][0] + dx, ring[q][1] + dy]);
                 var ol = g.pathItems.add();
                 ol.setEntirePath(cs); ol.closed = true; ol.filled = false;
-                ol.stroked = true; ol.strokeColor = GREY; ol.strokeWidth = 0.5; ol.name = "Shape outline (preview)";
+                ol.stroked = true; ol.strokeColor = GREY; ol.strokeWidth = 0.5 / SF; ol.name = "Shape outline (preview)";
             }
         }
         if (v.points.length >= 2) {
@@ -120,23 +125,23 @@ function main() {
             for (var k = 0; k < v.points.length; k++) coords.push([v.points[k][0] + dx, v.points[k][1] + dy]);
             var cable = g.pathItems.add();
             cable.setEntirePath(coords); cable.closed = false; cable.filled = false;
-            cable.stroked = true; cable.strokeWidth = 1; cable.strokeColor = RED; cable.name = "Cable route";
+            cable.stroked = true; cable.strokeWidth = 1 / SF; cable.strokeColor = RED; cable.name = "Cable route";
         }
         STEP = "drawing the LED circles for variant " + v._n;
         // circles in cable order: LED 1 = cable start
         for (var j = 0; j < v.points.length; j++) {
             var p = v.points[j];
             var e = g.pathItems.ellipse(p[1] + dy + rad, p[0] + dx - rad, dia, dia);
-            e.filled = false; e.stroked = true; e.strokeWidth = 0.5; e.strokeColor = BLACK;
+            e.filled = false; e.stroked = true; e.strokeWidth = 0.5 / SF; e.strokeColor = BLACK;
             e.name = "LED " + (j + 1);
         }
         if (withLabel) {
             STEP = "writing the label for variant " + v._n;
             try {
-                var t = g.textFrames.pointText([B.minX + dx, B.maxY + dy + 10]);
+                var t = g.textFrames.pointText([B.minX + dx, B.maxY + dy + 10 / SF]);
                 t.contents = "Variant " + v._n + "  -  seed " + v.seed + "  -  " + v.ledCount +
                     " LEDs  -  cable " + (v.cableMm / 1000).toFixed(2) + " m";
-                t.textRange.characterAttributes.size = 10;
+                t.textRange.characterAttributes.size = 10 / SF;
                 t.name = "Variant label";
             } catch (labelErr) { /* a missing label is not worth failing over */ }
         }

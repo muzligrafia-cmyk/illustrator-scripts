@@ -48,8 +48,10 @@ const DESKTOP = findDesktop();
 const IN_FILE = path.join(DESKTOP, IN_NAME);
 const OUT_FILE = path.join(DESKTOP, OUT_NAME);
 
-const PT2MM = 25.4 / 72;
-const MM2PT = 72 / 25.4;
+// Document units <-> mm. Large Canvas documents (artboards over 5.77 m) store every size at 1/10,
+// so these are adjusted in main() with the scale factor LED_Export sends (10 there, 1 normally).
+let PT2MM = 25.4 / 72;
+let MM2PT = 72 / 25.4;
 const MIN_GAP_MM = 0.2;       // extra gap between circles so cuts never touch
 const SCALE = 1000;           // clipper integer units per mm (1 unit = 1 micron)
 const FLATTEN_TOL_MM = 0.01;  // max deviation of flattened curve from the true Bezier
@@ -1009,6 +1011,9 @@ function main() {
         return;
     }
     const P = input.params;
+    const SF = input.scaleFactor > 0 ? input.scaleFactor : 1;
+    PT2MM = 25.4 / 72 * SF;
+    MM2PT = 72 / 25.4 / SF;
     console.log('');
     console.log('  LED Layout Generator - Node engine');
     console.log('  ----------------------------------');

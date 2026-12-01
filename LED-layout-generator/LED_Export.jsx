@@ -188,6 +188,10 @@
     // ---------------- main ----------------
     if (app.documents.length === 0) { alert("No document is open.", TITLE); return; }
     var doc = app.activeDocument;
+    // Large Canvas documents (artboards over 5.77 m) store every size at 1/10;
+    // SF is 10 there and 1 in normal documents, so sizes below are divided by it.
+    var SF = 1;
+    try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
     var sel = validateSelection(doc);
     if (!sel.ok) { alert(sel.msg, TITLE); return; }
 
@@ -209,6 +213,7 @@
     var job = {
         jobId: String(new Date().getTime()),
         docName: doc.name,
+        scaleFactor: SF,
         params: params,
         paths: paths
     };

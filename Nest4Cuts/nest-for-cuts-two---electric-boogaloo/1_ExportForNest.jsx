@@ -53,6 +53,12 @@ function nestExportInner() {
     if (app.documents.length === 0) { alert("Open a document first."); return; }
     var doc = app.activeDocument;
 
+    // Large Canvas documents (artboards over 5.77 m) store every size at 1/10.
+    // SF is 10 there and 1 in normal documents; the engine is told about it.
+    var SF = 1;
+    try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
+    SIMP = SIMP / SF;
+
     // =========================================================================
     // Settings panel (remembers your last choices)
     // =========================================================================
@@ -135,6 +141,12 @@ function nestExportInner() {
 
     for (m = 0; m < rM.length; m++) if (rM[m].value) prefs.machine = m;
     prefs.output = rCur.value ? "current" : "new";
+    if (SF !== 1 && prefs.output === "new") {
+        alert("This file is a Large Canvas document (an artboard over 5.77 m).\n\n" +
+              "\"New document\" can't be used from it yet, because the parts would change size " +
+              "when they're copied into the new file. Choose \"Current document\" instead.");
+        return;
+    }
     prefs.label = rStrip.value ? "strip" : "box";
     prefs.overlaps = cbOv.value;
     for (var rr1 = 0; rr1 < rR.length; rr1++) if (rR[rr1].value) prefs.rotStep = ROT_CHOICES[rr1][0];
@@ -497,7 +509,7 @@ function nestExportInner() {
         ',"output":"' + prefs.output + '","labelMode":"' + prefs.label + '","overlaps":' + (prefs.overlaps ? "true" : "false") +
         ',"sortPaper":' + (prefs.sortPaper ? "true" : "false") + ',"cleanup":' + (prefs.cleanup ? "true" : "false") +
         ',"recolour":' + (prefs.recolour ? "true" : "false") +
-        ',"sourceDoc":' + esc(doc.name) + '},' +
+        ',"sourceDoc":' + esc(doc.name) + ',"scaleFactor":' + SF + '},' +
         '"spacingMM":' + CFG.SPACING + ',"marginMM":' + CFG.MARGIN + ',"rotationStep":' + prefs.rotStep +
         ',"timeLimitS":' + CFG.TIME_LIMIT_S + ',"textSkipped":' + textSkipped + ',"items":[' + itemsJ.join(",") + "]}";
 

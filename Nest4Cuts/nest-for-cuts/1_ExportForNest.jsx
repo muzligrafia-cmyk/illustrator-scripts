@@ -149,6 +149,11 @@
 
     if (app.documents.length === 0) { alert("Open a document first."); return; }
     var doc = app.activeDocument;
+    // Large Canvas documents (artboards over 5.77 m) store every size at 1/10;
+    // SF is 10 there and 1 in normal documents, so sizes below are divided by it.
+    var SF = 1;
+    try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
+    SIMP = SIMP / SF;
     var ab = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
 
     var selItems = [], s0;
@@ -207,7 +212,7 @@
     }
 
     var json = '{"artboard":[' + num(ab[0]) + "," + num(ab[1]) + "," + num(ab[2]) + "," + num(ab[3]) + "]," +
-        '"spacingMM":' + CFG.SPACING + ',"marginMM":' + CFG.MARGIN + ',"rotationStep":' + CFG.ROTATION_STEP +
+        '"scaleFactor":' + SF + ',"spacingMM":' + CFG.SPACING + ',"marginMM":' + CFG.MARGIN + ',"rotationStep":' + CFG.ROTATION_STEP +
         ',"timeLimitS":' + CFG.TIME_LIMIT_S + ',"obstacles":[' + obsJ.join(",") + '],"parts":[' + partsJ.join(",") + "]}";
 
     var f = new File(CFG.OUT_FILE);

@@ -416,6 +416,13 @@ black = new GrayColor(),
 white = new GrayColor();
 black.gray = 100;
 white.gray = 0;
+
+// Large Canvas documents (artboards over 5.77 m) store every size at 1/10.
+// SF is 10 there and 1 in normal documents, so the box sizes and text size are divided by it.
+var SF = 1;
+try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
+w /= SF; h /= SF; h_pad /= SF; v_pad /= SF; t_h_pad /= SF; t_v_pad /= SF;
+
 activeDocument.layers[0].locked = false;
 // var newGroup;
 
@@ -450,7 +457,7 @@ function main(swatchInfo){
         var nameColor = swatchInfo.nameColor == true ? swatches[c].name + "\r" : ""; 
         textRef.contents = nameColor + getColorValues(swatchColor);
         textRef.textRange.fillColor = is_dark(swatchColor) ? white : black;
-        textRef.textRange.size = swatchInfo.textSize;
+        textRef.textRange.size = swatchInfo.textSize / SF;
         rectRef.move(swatchGroup, ElementPlacement.PLACEATBEGINNING);
         textRef.move(swatchGroup, ElementPlacement.PLACEATBEGINNING);
         swatchGroup.move(newGroup, ElementPlacement.PLACEATEND);
@@ -926,7 +933,7 @@ function renderLegends(swatchInfo){
         textRef = doc.textFrames.areaText(textRectRef);
         textRef.contents = swatches[c].name + "\r" + getColorValues(swatchColor);
         textRef.textRange.fillColor = is_dark(swatchColor) ? white : black;
-        textRef.textRange.size = swatchInfo.textSize;
+        textRef.textRange.size = swatchInfo.textSize / SF;
         rectRef.move(swatchGroup, ElementPlacement.PLACEATBEGINNING);
         textRef.move(swatchGroup, ElementPlacement.PLACEATBEGINNING);
         swatchGroup.move(newGroup, ElementPlacement.PLACEATEND);

@@ -22,6 +22,10 @@
 
     if (app.documents.length === 0) { alert("Open the target document first."); return; }
     var doc = app.activeDocument;
+    // Large Canvas documents (artboards over 5.77 m) store every size at 1/10;
+    // SF is 10 there and 1 in normal documents, so sizes below are divided by it.
+    var SF = 1;
+    try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
 
     // ---- colour mode (== on purpose: strict === misfires on ExtendScript enums) ----
     if (doc.documentColorSpace != DocumentColorSpace.RGB) {
@@ -184,7 +188,7 @@
             p.filled = false;
             p.stroked = true;
             p.strokeColor = color;
-            p.strokeWidth = CFG.strokeWidth;
+            p.strokeWidth = CFG.strokeWidth / SF;
             n++;
         }
         return { group: g, count: n };

@@ -37,13 +37,18 @@ function masterAuditor() {
         return;
     }
 
+    // Large Canvas documents (artboards over 5.77 m) store every size at 1/10;
+    // SF is 10 there and 1 in normal documents, so sizes below are divided by it.
+    var SF = 1;
+    try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
+
     // --- Settings ---
     var SHAME_LAYER_NAME   = "NOT LASER COMPLIANT";
     var PAIRING_LAYER_NAME = "WRONG PAIRING";
-    var PT_PER_MM  = 2.834645669;
+    var PT_PER_MM  = 2.834645669 / SF;
     var EDGE_TOL   = 0.05 * PT_PER_MM;  // points this close to an outline count as "on" it
     var CURVE_STEP = 0.25 * PT_PER_MM;  // how finely curves are measured
-    var PAIRING_STROKE_WIDTH = 2;
+    var PAIRING_STROKE_WIDTH = 2 / SF;   // 2 pt on screen
 
     var yellowHighlight = mkRGB(255, 255, 0);
     var neonBlueHighlight = mkRGB(0, 255, 255);  // neon blue (#00FFFF)
@@ -181,7 +186,7 @@ function masterAuditor() {
 
         // If the path originally had no stroke, give it a default 1pt width
         if (!hadStroke) {
-            path.strokeWidth = 1;
+            path.strokeWidth = 1 / SF;
         }
     }
 

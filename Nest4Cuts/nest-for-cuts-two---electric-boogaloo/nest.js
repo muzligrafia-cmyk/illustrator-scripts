@@ -63,6 +63,9 @@ function bail(msg) { fs.writeFileSync(outPath, JSON.stringify({ error: msg })); 
 const IN = JSON.parse(fs.readFileSync(inPath, "utf8"));
 if (!IN.version || IN.version < 2 || !IN.settings) bail("nest_input.json is from an older version of step 1. Run the new 1_ExportForNest.jsx again.");
 const SET = IN.settings;
+// Large Canvas documents (artboards over 5.77 m) store every size at 1/10.
+// SF is 10 there and 1 in normal documents (sent by step 1), so mm and pt values are divided by it.
+const SF = SET.scaleFactor > 0 ? SET.scaleFactor : 1;
 
 // ---------------------------------------------------------------------------
 // AUTO ROTATION (rotation step 0): nest the whole job at 90°, 45° and 10° at
@@ -133,7 +136,7 @@ const CFG = {
   LABEL_PT:        35,
   LABEL_INSET_MM:  10,
 };
-const PT = 2.834645669291339;
+const PT = 2.834645669291339 / SF;   // mm -> document units
 const SPACING = CFG.SPACING_MM * PT, MARGIN = CFG.MARGIN_MM * PT, SP2 = SPACING * SPACING;
 const CANDTOL = CFG.CAND_TOL_MM * PT, GRID = CFG.PROBE_GRID_MM * PT;
 const SLMAX = CFG.SLIDE_MAX_MM * PT, SLMIN = CFG.SLIDE_MIN_MM * PT;
@@ -383,7 +386,7 @@ const CL = {
   DUP_TOLERANCE_MM: 0.05, MIN_OVERLAP_MM: 1.0, SAMPLE_STEP_MM: 1.0, FINE_STEP_MM: 0.2,
   CURVE_STEP_MM: 0.25, SPECK_AREA: 8.035, SPECK_DIAG_MM: 2, POINT_MERGE_TOL: 0.001,
 };
-const PT_MM = 2.834645669;
+const PT_MM = 2.834645669 / SF;
 const C_TOL = CL.DUP_TOLERANCE_MM * PT_MM, C_TOL_SQ = C_TOL * C_TOL, C_MIN_OVERLAP = CL.MIN_OVERLAP_MM * PT_MM;
 const C_SAMPLE_STEP = Math.min(CL.SAMPLE_STEP_MM, CL.MIN_OVERLAP_MM) * PT_MM, C_FINE_STEP = CL.FINE_STEP_MM * PT_MM;
 const C_CURVE_STEP = CL.CURVE_STEP_MM * PT_MM, C_SPECK_DIAG = CL.SPECK_DIAG_MM * PT_MM;
@@ -473,7 +476,7 @@ function cPartialOverlaps(a, b, out) {
     if (len >= C_MIN_OVERLAP) out.push(pts);
   }
 }
-const cSame = (a, b) => Math.abs(a[0]-b[0]) < CL.POINT_MERGE_TOL && Math.abs(a[1]-b[1]) < CL.POINT_MERGE_TOL;
+const cSame = (a, b) => Math.abs(a[0]-b[0]) < CL.POINT_MERGE_TOL / SF && Math.abs(a[1]-b[1]) < CL.POINT_MERGE_TOL / SF;
 function cleanupPiece(objs) {
   const byItem = {}, paths = [];
   for (const it of objs) {
@@ -499,7 +502,7 @@ function cleanupPiece(objs) {
       const poly = cPoly(pts, P.z); P.poly = poly;
       let area = 0; const m = poly.length / 2;
       for (let j = 0; j < m; j++) { const k = (j + 1) % m; area += poly[2*j]*poly[2*k+1] - poly[2*k]*poly[2*j+1]; }
-      if (Math.abs(area / 2) < CL.SPECK_AREA) {
+      if (Math.abs(area / 2) < CL.SPECK_AREA / (SF * SF)) {
         let x0 = 1e12, y0 = 1e12, x1 = -1e12, y1 = -1e12;
         for (let j = 0; j < poly.length; j += 2) { x0 = Math.min(x0, poly[j]); x1 = Math.max(x1, poly[j]); y0 = Math.min(y0, poly[j+1]); y1 = Math.max(y1, poly[j+1]); }
         speck = Math.hypot(x1 - x0, y1 - y0) < C_SPECK_DIAG;
@@ -711,8 +714,8 @@ function textWidthPt(s, size) {
 }
 function labelShape(label) {
   const inset = CFG.LABEL_INSET_MM * PT;
-  const h = CFG.LABEL_PT * 1.15;                               // ascender + descender
-  const w = textWidthPt(label, CFG.LABEL_PT) + 3 * PT;         // + a little safety
+  const h = CFG.LABEL_PT * 1.15 / SF;                          // ascender + descender
+  const w = textWidthPt(label, CFG.LABEL_PT) / SF + 3 * PT;    // + a little safety
   const rw = SET.labelMode === "strip" ? SHEET_W : Math.min(SHEET_W, inset + w), rh = inset + h;
   return makeShape([[0, SHEET_H, rw, SHEET_H, rw, SHEET_H - rh, 0, SHEET_H - rh]], 1);
 }
@@ -722,7 +725,8 @@ function labelShape(label) {
 // ---------------------------------------------------------------------------
 let placed = [], candidates = [], candKeys = new Set(), envR = 0, envB = 0;
 function resetSheet() { HASH = new Map(); placed = []; candidates = []; candKeys = new Set(); envR = 0; envB = 0; addCandidate(0, 0); }
-const candKey = (px,pt) => Math.round(px/0.5)*1e6 + Math.round(pt/0.5);
+const CAND_Q = 0.5 / SF;   // 0.5 pt rounding grid for spotting duplicate candidates
+const candKey = (px,pt) => Math.round(px/CAND_Q)*1e6 + Math.round(pt/CAND_Q);
 function addCandidate(px, pt) {
   if (px < 0) px = 0; if (pt < 0) pt = 0;
   if (px > usableW-1e-6 || pt > usableH-1e-6) return;

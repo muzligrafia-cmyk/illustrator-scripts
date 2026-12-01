@@ -28,6 +28,11 @@
 
     var doc = app.activeDocument;
 
+    // Large Canvas documents (artboards over 5.77 m) store every size at 1/10;
+    // SF is 10 there and 1 in normal documents, so sizes below are divided by it.
+    var SF = 1;
+    try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
+
     // --- Settings ---------------------------------------------------------
     var LAYER_NAME       = "Illeszt\u0151keret";   // "Illesztőkeret"
     var MARGIN_MM        = 10;
@@ -37,7 +42,7 @@
     var FONT_SIZE_PT     = 24;
     var TEXT_CONTENT     = "Print neve ide";
 
-    var MM_TO_PT = 72 / 25.4;
+    var MM_TO_PT = 72 / 25.4 / SF;   // mm -> this document's units
     var marginPt = MARGIN_MM * MM_TO_PT;
 
     // --- Active artboard bounds -------------------------------------------
@@ -109,7 +114,7 @@
     var frame = layer.pathItems.rectangle(rectTop, rectLeft, rectWidth, rectHeight);
     frame.filled      = false;
     frame.stroked     = true;
-    frame.strokeWidth = STROKE_WEIGHT_PT;
+    frame.strokeWidth = STROKE_WEIGHT_PT / SF;
     frame.strokeColor = black;
     frame.name        = "Illesztokeret Frame";
 
@@ -136,7 +141,7 @@
 
     var textRange = textFrame.textRange;
     var charAttrs = textRange.characterAttributes;
-    charAttrs.size      = FONT_SIZE_PT;
+    charAttrs.size      = FONT_SIZE_PT / SF;
     charAttrs.fillColor = black;
 
     // getByName() wants the PostScript name, so search by family/style instead

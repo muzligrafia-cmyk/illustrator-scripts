@@ -36,7 +36,12 @@ var MARK_MIN_RADIUS_MM = 3;     // mm: smallest circle drawn
 var DUP_LAYER_NAME     = "duplicates";
 // ====================================================================
 
-var PT_PER_MM   = 2.834645669;
+// Large Canvas documents (artboards over 5.77 m) store every size at 1/10;
+// SF is 10 there and 1 in normal documents, so the sizes below are divided by it.
+var SF = 1;
+try { if (app.documents.length > 0 && app.activeDocument.scaleFactor > 0) SF = app.activeDocument.scaleFactor; } catch (eSF) {}
+
+var PT_PER_MM   = 2.834645669 / SF;
 var TOL         = DUP_TOLERANCE_MM * PT_PER_MM;
 var TOL_SQ      = TOL * TOL;
 var MIN_OVERLAP = MIN_OVERLAP_MM * PT_PER_MM;
@@ -210,7 +215,7 @@ function moveDuplicate(item, layer, yellow) {
 function paintDuplicate(p, yellow) {
     p.stroked = true;
     p.strokeColor = yellow;
-    if (p.strokeWidth < 1) p.strokeWidth = 1; // Hairline/zero strokes would stay invisible
+    if (p.strokeWidth < 1 / SF) p.strokeWidth = 1 / SF; // Hairline/zero strokes would stay invisible (1 pt)
 }
 
 function drawOverlapMarker(layer, pts, number, yellow) {
@@ -224,7 +229,7 @@ function drawOverlapMarker(layer, pts, number, yellow) {
     copy.filled = false;
     copy.stroked = true;
     copy.strokeColor = yellow;
-    copy.strokeWidth = MARK_LINE_WIDTH;
+    copy.strokeWidth = MARK_LINE_WIDTH / SF;
     copy.strokeCap = StrokeCap.ROUNDENDCAP;
     copy.name = "Overlapping stretch";
 
@@ -246,8 +251,8 @@ function drawOverlapMarker(layer, pts, number, yellow) {
     circle.filled = false;
     circle.stroked = true;
     circle.strokeColor = yellow;
-    circle.strokeWidth = 1;
-    circle.strokeDashes = [4, 3];
+    circle.strokeWidth = 1 / SF;
+    circle.strokeDashes = [4 / SF, 3 / SF];
     circle.name = "Overlap marker";
 }
 
@@ -283,7 +288,7 @@ function isUsable(item) {
 // ===================== Cleaning =====================
 
 function isSpeck(item) {
-    if (Math.abs(item.area) >= SPECK_AREA) return false;
+    if (Math.abs(item.area) >= SPECK_AREA / (SF * SF)) return false;   // area: divide twice
     var b = item.geometricBounds; // [left, top, right, bottom]
     var w = Math.abs(b[2] - b[0]);
     var h = Math.abs(b[1] - b[3]);
@@ -305,7 +310,7 @@ function isCut(item) {
 }
 
 function samePoint(a, b) {
-    return Math.abs(a[0] - b[0]) < POINT_MERGE_TOL && Math.abs(a[1] - b[1]) < POINT_MERGE_TOL;
+    return Math.abs(a[0] - b[0]) < POINT_MERGE_TOL / SF && Math.abs(a[1] - b[1]) < POINT_MERGE_TOL / SF;
 }
 
 function cleanPoints(path) {
