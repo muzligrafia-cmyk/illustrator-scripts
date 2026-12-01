@@ -41,7 +41,7 @@ The scripts work in Large Canvas documents too (files with an artboard over 5.77
 ## Nesting
 | Folder | What it does |
 |---|---|
-| [Nest4Cuts](Nest4Cuts) | Two separate tools that arrange parts for laser cutting (need Node.js) |
+| [Nest4Cuts](Nest4Cuts) | Nest For Cuts Two: arranges parts onto laser-cutting sheets, sorted by paper (needs Node.js) |
 
 ## Other
 | Folder | What it does |
