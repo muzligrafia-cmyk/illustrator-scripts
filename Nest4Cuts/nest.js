@@ -780,16 +780,26 @@ function nestSheet(list, fixed) {
     addGridProbes();
     candidates.sort((a,b) => (a.px*a.px+a.pt*a.pt)-(b.px*b.px+b.pt*b.pt));
     let best=null, bestVar=null, bestIdx=-1, bestScore=1e18, bestFar=1e18, bestDist=1e18;
-    for (let ci = 0; ci < candidates.length; ci++) {
-      const c = candidates[ci], cd = Math.hypot(c.px, c.pt);
-      if (cd > bestDist + SLACK) break;
-      for (const v of part.variants) {
-        if (!fitsNudged(v, c.px, c.pt, spot)) continue;
-        slide(v, spot);
-        const sc = spot.px*spot.px+spot.pt*spot.pt, far = (spot.px+v.w)**2 + (spot.pt+v.h)**2;
-        if (sc < bestScore-1e-6 || (Math.abs(sc-bestScore)<=1e-6 && far < bestFar)) {
-          bestScore=sc; bestDist=Math.sqrt(sc); bestFar=far; best={px:spot.px,pt:spot.pt}; bestVar=v; bestIdx=ci; }
+    // Gaps first: look only inside the area already in use (holes, gaps
+    // between parts), and spread out onto fresh sheet only if nothing fits
+    // there. Within each pass: the spot nearest the top-left corner wins.
+    const inUse = (v, px, pt) => px + v.w <= envR + 1e-6 && pt + v.h <= envB + 1e-6;
+    for (const gapsOnly of (envR > 0 && envB > 0 ? [true, false] : [false])) {
+      for (let ci = 0; ci < candidates.length; ci++) {
+        const c = candidates[ci], cd = Math.hypot(c.px, c.pt);
+        if (cd > bestDist + SLACK) break;
+        if (gapsOnly && (c.px >= envR || c.pt >= envB)) continue;
+        for (const v of part.variants) {
+          if (gapsOnly && !inUse(v, c.px, c.pt)) continue;
+          if (!fitsNudged(v, c.px, c.pt, spot)) continue;
+          slide(v, spot);
+          if (gapsOnly && !inUse(v, spot.px, spot.pt)) continue;
+          const sc = spot.px*spot.px+spot.pt*spot.pt, far = (spot.px+v.w)**2 + (spot.pt+v.h)**2;
+          if (sc < bestScore-1e-6 || (Math.abs(sc-bestScore)<=1e-6 && far < bestFar)) {
+            bestScore=sc; bestDist=Math.sqrt(sc); bestFar=far; best={px:spot.px,pt:spot.pt}; bestVar=v; bestIdx=ci; }
+        }
       }
+      if (best) break;
     }
     if (best) {
       const dx = ORG_X+best.px, dy = (ORG_Y-best.pt)-bestVar.h;

@@ -5,6 +5,11 @@ All notable changes to Nest For Cuts Two - Electric Boogaloo.
 ## 2026-12-01
 
 ### Changed
+- **Gaps first.** Each part now looks for room inside the area already in
+  use (holes, gaps between parts) before spreading out onto fresh sheet.
+  Before, it simply took the spot nearest the top-left corner, so a part
+  could land below a big frame even when the frame's hole had room for it.
+  Bigger jobs need the same number of sheets but take about a third longer.
 - **Paper names have their own "Paper Names" layer** on top of everything
   (was "Labels") and no longer take up room on the sheet. The "Keep the
   label corner free as" option is gone. Reserving the corner made big parts
