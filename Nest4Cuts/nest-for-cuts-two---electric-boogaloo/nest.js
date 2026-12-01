@@ -703,25 +703,8 @@ for (const it of partItems) {
   byMaterial.get(it.material).push(part);
 }
 
-// ---------------------------------------------------------------------------
-// Label corner (Arial widths, 1/1000 em)
-// ---------------------------------------------------------------------------
-const ARIAL = { " ":278,"!":278,"\"":355,"#":556,"$":556,"%":889,"&":667,"'":191,"(":333,")":333,"*":389,"+":584,",":278,"-":333,".":278,"/":278,
-  "0":556,"1":556,"2":556,"3":556,"4":556,"5":556,"6":556,"7":556,"8":556,"9":556,":":278,";":278,"?":556,"–":556,
-  A:667,B:667,C:722,D:722,E:667,F:611,G:778,H:722,I:278,J:500,K:667,L:556,M:833,N:722,O:778,P:667,Q:778,R:722,S:667,T:611,U:722,V:667,W:944,X:667,Y:667,Z:611,
-  a:556,b:556,c:500,d:556,e:556,f:278,g:556,h:556,i:222,j:222,k:500,l:222,m:833,n:556,o:556,p:556,q:556,r:333,s:500,t:278,u:556,v:500,w:722,x:500,y:500,z:500 };
-function textWidthPt(s, size) {
-  let w = 0;
-  for (const ch of s) { const base = ch.normalize("NFD")[0]; w += ARIAL[ch] ?? ARIAL[base] ?? 667; }
-  return w / 1000 * size;
-}
-function labelShape(label) {
-  const inset = CFG.LABEL_INSET_MM * PT;
-  const h = CFG.LABEL_PT * 1.15 / SF;                          // ascender + descender
-  const w = textWidthPt(label, CFG.LABEL_PT) / SF + 3 * PT;    // + a little safety
-  const rw = SET.labelMode === "strip" ? SHEET_W : Math.min(SHEET_W, inset + w), rh = inset + h;
-  return makeShape([[0, SHEET_H, rw, SHEET_H, rw, SHEET_H - rh, 0, SHEET_H - rh]], 1);
-}
+// Paper names go on their own "Paper Names" layer above the parts (step 3),
+// so they take up no room on the sheet: the whole sheet is free for parts.
 
 // ---------------------------------------------------------------------------
 // One sheet at a time (state is reset per sheet)
@@ -785,9 +768,8 @@ let inHoles = 0, timedOut = false, progressN = 0;
 const totalParts = [...byMaterial.values()].reduce((s, l) => s + l.length, 0);
 // Places as many of `list` as fit; returns { done: [...], rest: [...] }
 // fixed: parts already on an existing sheet (they stay where they are)
-function nestSheet(list, obstacle, fixed) {
+function nestSheet(list, fixed) {
   resetSheet();
-  placed.push(obstacle); hashInsertShape(obstacle); seedFromShape(obstacle);
   for (const F of fixed || []) { placed.push(F); hashInsertShape(F); seedFromShape(F); growEnvelope(F); }
   const done = [], rest = [];
   const spot = { px: 0, pt: 0 }, SLACK = 2*SLMAX;
@@ -939,7 +921,7 @@ for (const mat of materials) {
   for (const E of existingFor(mat)) {
     if (!remaining.length) break;
     if (timeUp()) { timedOut = true; break; }
-    const { done, rest } = nestSheet(remaining, labelShape(E.label), E.fixed);
+    const { done, rest } = nestSheet(remaining, E.fixed);
     if (!done.length) continue;
     const colours = SET.recolour !== false ? laserColours(done) : [];
     result.sheets.push({ material: mat, label: E.label, existing: true, abRect: E.ex.rect, artboardName: E.ex.name,
@@ -959,8 +941,7 @@ for (const mat of materials) {
   while (remaining.length) {
     if (timeUp()) { timedOut = true; break; }
     const label = !SORT ? UNSORTED_LABEL : n === 1 ? mat : `${mat} (${n})`;
-    const obstacle = labelShape(label);
-    const { done, rest } = nestSheet(remaining, obstacle);
+    const { done, rest } = nestSheet(remaining);
     if (!done.length) break;                            // nothing fits even on an empty sheet
     const colours = SET.recolour !== false ? laserColours(done) : [];
     const sheet = { material: mat, label, index: n, artboardName: SORT ? label : `Sheet ${++unsortedN}`,
@@ -972,7 +953,7 @@ for (const mat of materials) {
                         const c = d.part.clean.counts; for (const key in c) result.cleanTotals[key] += c[key];
                       }
                       return o; }) };
-    if (DEBUG) { sheet.debug = { label: obstacle.rings, parts: done.map(d => ({ rings: d.rings, nOut: d.nOut })) }; }
+    if (DEBUG) { sheet.debug = { parts: done.map(d => ({ rings: d.rings, nOut: d.nOut })) }; }
     result.sheets.push(sheet);
     remaining = rest; n++;
   }

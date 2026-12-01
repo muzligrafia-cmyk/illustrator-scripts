@@ -6,8 +6,10 @@
    1. creates one artboard per sheet (in a new document or the current one,
       as chosen in step 1), named after the paper, one row per paper
    2. writes the paper name on every sheet: Arial 35 pt, 1 cm from the top
-      and left edge, on the "Labels" layer (black = the laser would mark it,
-      so delete the labels before cutting)
+      and left edge, on the "Paper Names" layer, which sits on top of
+      everything. The names take up no room on the sheet, so parts can sit
+      under them (black = the laser would mark it, so delete the layer
+      before cutting)
    3. rotates and moves every part onto its sheet ("Arranged" layer).
       In "New document" mode the parts are copied, so your design stays as
       it was. A part with loose lines stuck to it becomes one group.
@@ -32,7 +34,7 @@ function nestApplyMain() {
     var CFG = {
         ARRANGED_LAYER: "Arranged",
         UNFITTED_LAYER: "UNFITTED",
-        LABELS_LAYER:   "Labels",
+        LABELS_LAYER:   "Paper Names",
         IN_FILE:        Folder.desktop.fsName + "/nest_result.json",
         GAP_MM:         50,      // space between sheets
         MAX_ROW_MM:     5000,    // start a new row after this width (Illustrator's canvas is ~5.7 m)

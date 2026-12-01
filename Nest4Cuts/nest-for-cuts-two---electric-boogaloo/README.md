@@ -28,7 +28,7 @@ Windows only for now.
 
 With **Current document** chosen, tick **Fill existing sheets** to top up the sheets already in the file before new ones are made:
 
-- A sheet is filled only if its artboard is the size of the machine you picked **and its label is still on the "Labels" layer**. The label tells the script which paper the sheet is. Labels are deleted before cutting, so a sheet without one counts as finished and is left alone.
+- A sheet is filled only if its artboard is the size of the machine you picked **and its paper name is still on the "Paper Names" layer** (or the "Labels" layer in older files). The name tells the script which paper the sheet is. The names are deleted before cutting, so a sheet without one counts as finished and is left alone.
 - Parts already on the sheet stay exactly where they are. New parts of the same paper go into the gaps around them (and into their holes), with the usual spacing and margins.
 - Whatever doesn't fit gets new sheets, numbered on from the existing ones ("Kraft (2)" is there, so the next one is "Kraft (3)").
 - With **Sort by paper** off, new parts fill the old "paper name here" sheets.
@@ -37,3 +37,7 @@ With **Current document** chosen, tick **Fill existing sheets** to top up the sh
 ## Large Canvas documents
 
 In a Large Canvas document (an artboard over 5.77 m), choose "Current document" in step 1. "New document" is blocked there, because the parts would change size when copied into the new file.
+
+## Paper names
+
+Every sheet gets its paper name (Arial 35 pt, 1 cm from the top-left corner) on the **"Paper Names"** layer, which sits on top of everything. The names take up no room on the sheet, so parts can go right into the corner underneath them. Delete or hide the layer before cutting, because black text would be marked by the laser.

@@ -4,7 +4,7 @@
 ================================================================================
  Shows the settings panel, then reads the parts to nest (the selection, or
  every unlocked visible top-level object outside the Arranged / UNFITTED /
- Labels layers) and writes them to  Desktop/nest_input.json.
+ Paper Names layers) and writes them to  Desktop/nest_input.json.
  Each object is tagged (item.note = "NEST_n") so 3_ApplyNest.jsx can find it
  again. Nothing is moved by this script.
 
@@ -48,7 +48,7 @@ function nestExportInner() {
         TIME_LIMIT_S:   300,    // engine time limit for the whole job (seconds)
         CURVE_SAMPLES:  10,     // polyline samples per Bezier segment
         SIMPLIFY_TOL:   0.3,    // drop points closer than this (mm)
-        SKIP_LAYERS:    ["Arranged", "UNFITTED", "Labels", "skipped", "duplicates"],
+        SKIP_LAYERS:    ["Arranged", "UNFITTED", "Paper Names", "Labels", "skipped", "duplicates"],
         OUT_FILE:       Folder.desktop.fsName + "/nest_input.json",
         PREFS_FILE:     Folder.userData.fsName + "/NestForCuts_settings.txt"
     };
@@ -66,7 +66,7 @@ function nestExportInner() {
     // =========================================================================
     // Settings panel (remembers your last choices)
     // =========================================================================
-    var prefs = { machine: 1, output: "new", label: "box", overlaps: true, sortPaper: true, recolour: true, cleanup: false, rotStep: 45, normalize: true, fillExisting: true };
+    var prefs = { machine: 1, output: "new", overlaps: true, sortPaper: true, recolour: true, cleanup: false, rotStep: 45, normalize: true, fillExisting: true };
     (function loadPrefs() {
         var f = new File(CFG.PREFS_FILE);
         if (!f.exists) return;
@@ -102,14 +102,11 @@ function nestExportInner() {
     var pO = panel("Put the sheets in");
     var rCur = radio(pO, "Current document", prefs.output === "current");
     var rNew = radio(pO, "New document (your design stays untouched)", prefs.output !== "current");
-    var cbFill = pO.add("checkbox", undefined, "Fill existing sheets (same paper and machine, label still on)");
+    var cbFill = pO.add("checkbox", undefined, "Fill existing sheets (same paper and machine, paper name still on)");
     try { cbFill.graphics.font = ScriptUI.newFont("dialog", "REGULAR", 14); } catch (e) {}
     cbFill.value = !!prefs.fillExisting;
     function syncFill() { cbFill.enabled = rCur.value; }
     rCur.onClick = syncFill; rNew.onClick = syncFill; syncFill();
-    var pL = panel("Keep the label corner free as");
-    var rBox = radio(pL, "Text box area only", prefs.label !== "strip");
-    var rStrip = radio(pL, "Full-width strip", prefs.label === "strip");
     var pR = panel("Rotation (after straightening each part)");
     var ROT_CHOICES = [[90, "90\u00B0 steps (fastest, good for boxy parts)"], [45, "45\u00B0 steps (good for diagonal / fan shapes)"],
                        [10, "10\u00B0 steps (slowest, for organic shapes)"], [0, "Auto (tries all three, keeps the tightest)"]], rR = [];
@@ -157,7 +154,6 @@ function nestExportInner() {
               "when they're copied into the new file. Choose \"Current document\" instead.");
         return;
     }
-    prefs.label = rStrip.value ? "strip" : "box";
     prefs.overlaps = cbOv.value;
     for (var rr1 = 0; rr1 < rR.length; rr1++) if (rR[rr1].value) prefs.rotStep = ROT_CHOICES[rr1][0];
     prefs.normalize = cbNorm.value;
@@ -165,7 +161,7 @@ function nestExportInner() {
     (function savePrefs() {
         try {
             var f = new File(CFG.PREFS_FILE); f.encoding = "UTF-8"; f.open("w");
-            f.write('{"machine":' + prefs.machine + ',"output":"' + prefs.output + '","label":"' + prefs.label +
+            f.write('{"machine":' + prefs.machine + ',"output":"' + prefs.output +
                     '","overlaps":' + (prefs.overlaps ? "true" : "false") +
                     ',"sortPaper":' + (prefs.sortPaper ? "true" : "false") + ',"cleanup":' + (prefs.cleanup ? "true" : "false") +
                     ',"recolour":' + (prefs.recolour ? "true" : "false") +
@@ -520,7 +516,7 @@ function nestExportInner() {
     // =========================================================================
     // Existing sheets ("Fill existing sheets", Current document only).
     // A sheet counts when its artboard is this machine's size and its label
-    // is still on the Labels layer (labels are deleted before cutting, so a
+    // is still on the Paper Names layer (names are deleted before cutting, so a
     // sheet without one is treated as done). Everything on it is sent as
     // outlines only, so the engine knows which spots are taken.
     // =========================================================================
@@ -535,10 +531,13 @@ function nestExportInner() {
                 if (Math.abs((ar[2] - ar[0]) - SW) < ABTOL && Math.abs((ar[1] - ar[3]) - SHt) < ABTOL)
                     cands.push({ i: ai, r: ar, name: abs[ai].name, label: null, items: [] });
             }
-            var labL = null;
-            for (ai = 0; ai < nDL; ai++) if (docLayers[ai].name === "Labels") labL = docLayers[ai];
-            if (cands.length && labL) {
-                var lk = labL.pageItems, nlk = lk.length, li, ci;
+            // paper names: the "Paper Names" layer (older files: "Labels")
+            var lk = [], li, ci, lkL;
+            for (ai = 0; ai < nDL; ai++) if (docLayers[ai].name === "Paper Names" || docLayers[ai].name === "Labels") {
+                lkL = docLayers[ai].pageItems; for (li = 0; li < lkL.length; li++) lk.push(lkL[li]);
+            }
+            var nlk = lk.length;
+            if (cands.length && nlk) {
                 for (li = 0; li < nlk; li++) {
                     if (lk[li].typename !== "TextFrame") continue;
                     var lb = lk[li].geometricBounds, lx = (lb[0] + lb[2]) / 2, ly = (lb[1] + lb[3]) / 2;
@@ -550,7 +549,7 @@ function nestExportInner() {
                 var sheetsUsed = [];
                 for (ci = 0; ci < cands.length; ci++) if (cands[ci].label) sheetsUsed.push(cands[ci]);
                 if (sheetsUsed.length) {
-                    var notOn = { "Labels": 1, "duplicates": 1, "UNFITTED": 1, "skipped": 1 }, ti, tb, tl;
+                    var notOn = { "Paper Names": 1, "Labels": 1, "duplicates": 1, "UNFITTED": 1, "skipped": 1 }, ti, tb, tl;
                     for (ti = 0; ti < topItems.length; ti++) {
                         var t0 = topItems[ti];
                         try {
@@ -586,7 +585,7 @@ function nestExportInner() {
 
     var json = '{"version":2,"settings":{' +
         '"machine":' + esc(MACH.name) + ',"sheetWmm":' + MACH.w + ',"sheetHmm":' + MACH.h +
-        ',"output":"' + prefs.output + '","labelMode":"' + prefs.label + '","overlaps":' + (prefs.overlaps ? "true" : "false") +
+        ',"output":"' + prefs.output + '","overlaps":' + (prefs.overlaps ? "true" : "false") +
         ',"sortPaper":' + (prefs.sortPaper ? "true" : "false") + ',"cleanup":' + (prefs.cleanup ? "true" : "false") +
         ',"recolour":' + (prefs.recolour ? "true" : "false") +
         ',"fillExisting":' + (prefs.fillExisting ? "true" : "false") +

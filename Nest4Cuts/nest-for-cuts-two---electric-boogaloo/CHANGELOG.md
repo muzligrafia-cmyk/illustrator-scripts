@@ -4,6 +4,15 @@ All notable changes to Nest For Cuts Two - Electric Boogaloo.
 
 ## 2026-12-01
 
+### Changed
+- **Paper names have their own "Paper Names" layer** on top of everything
+  (was "Labels") and no longer take up room on the sheet. The "Keep the
+  label corner free as" option is gone. Reserving the corner made big parts
+  such as frames turn 45°, because a diagonal part could start "in the
+  corner" with the name in the empty triangle next to it, wasting the rest
+  of the sheet. Now a frame stays straight and the whole sheet is used.
+  Fill existing sheets still recognises older files with a "Labels" layer.
+
 ### Added
 - **One click.** `NestForCuts_OneClick.jsx` runs step 1 (with its panel),
   starts the engine minimized in the background (through two small batch
@@ -14,8 +23,8 @@ All notable changes to Nest For Cuts Two - Electric Boogaloo.
   still work as before.
 - **Fill existing sheets** (Current document only, ticked by default). New
   parts first go into the gaps and holes on sheets already in the file with
-  the same paper and machine size. A sheet counts only while its label is
-  still on the Labels layer, so sheets whose labels were deleted (i.e. cut)
+  the same paper and machine size. A sheet counts only while its paper name
+  is still on the Paper Names layer, so sheets whose names were deleted (i.e. cut)
   are left alone. Parts already on a sheet never move. New sheets carry on
   the numbering ("Kraft (2)" exists, so the next is "Kraft (3)"; unsorted
   "Sheet N" artboards too). Auto rotation only counts new sheets.
