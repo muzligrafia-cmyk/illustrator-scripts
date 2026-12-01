@@ -1,5 +1,5 @@
 /*
-    LASER COLOR  for Adobe Illustrator                                       v1.2
+    LASER COLOR  for Adobe Illustrator                                       v1.3
     ------------------------------------------------------------------------------
     One-key laser colours for the selection.
 
@@ -10,7 +10,8 @@
       Alt+4      engraving    fill   0,0,0     (black), no stroke
       Alt+5      outer cut    stroke 255,0,255 (pink),  no fill
 
-    Strokes keep their existing weight; objects that had no stroke get 1 pt.
+    Strokes keep their existing weight; objects that had no stroke get 1 pt
+    (also in Large Canvas documents, where sizes are stored at 1/10).
     Groups and compound paths are recoloured all the way down. Locked or hidden
     objects inside groups, guides and clipping paths are left alone.
     Text frames get the colour on their characters.
@@ -36,6 +37,7 @@
     };
 
     var skipped = 0;          // images, symbols etc. that can't take a laser colour
+    var NEW_STROKE = 1;       // weight for objects that had no stroke; set per document in main()
 
 
     function main() {
@@ -45,6 +47,10 @@
         }
         if (app.documents.length === 0) return;
         var doc = app.activeDocument;
+
+        // Large Canvas documents (artboards over 5.77 m) store every size at 1/10,
+        // so 1 pt has to be written as 1 / scaleFactor (10 there, 1 normally).
+        try { if (doc.scaleFactor > 0) NEW_STROKE = 1 / doc.scaleFactor; } catch (eSF) {}
 
         if (doc.documentColorSpace !== DocumentColorSpace.RGB) {
             alert("This document is in CMYK mode, so the laser colours wouldn't come out as exact RGB codes.\n\n" +
@@ -103,7 +109,7 @@
         if (asStroke) {
             var hadStroke = p.stroked && p.strokeWidth > 0;
             p.stroked = true;
-            if (!hadStroke) p.strokeWidth = 1;
+            if (!hadStroke) p.strokeWidth = NEW_STROKE;
             p.strokeColor = color;
             p.filled = false;
         } else {
@@ -117,7 +123,7 @@
         if (asStroke) {
             var hadStroke = attrs.strokeColor && attrs.strokeColor.typename !== "NoColor" && attrs.strokeWeight > 0;
             attrs.strokeColor = color;
-            if (!hadStroke) attrs.strokeWeight = 1;
+            if (!hadStroke) attrs.strokeWeight = NEW_STROKE;
             attrs.fillColor = new NoColor();
         } else {
             attrs.fillColor = color;

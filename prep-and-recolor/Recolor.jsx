@@ -32,7 +32,11 @@ function pinkGreenRecolour() {
     }
 
     var IGNORE_LAYERS = ["duplicates", "skipped"];
-    var PT_PER_MM  = 2.834645669;
+    // Large Canvas documents (artboards over 5.77 m) store every size at 1/10,
+    // so script values have to be divided by the document's scale factor (10 there, 1 normally).
+    var SF = 1;
+    try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
+    var PT_PER_MM  = 2.834645669 / SF;
     var EDGE_TOL   = 0.05 * PT_PER_MM;  // points this close to an outline count as "on" it
     var CURVE_STEP = 0.25 * PT_PER_MM;  // how finely curves are measured
 
@@ -196,7 +200,7 @@ function pinkGreenRecolour() {
         try { p.filled = false; } catch (e) {}
         try { p.stroked = true; } catch (e) {}
         try { p.strokeColor = color; } catch (e) {}
-        try { p.strokeWidth = 1; } catch (e) {}
+        try { p.strokeWidth = 1 / SF; } catch (e) {}   // 1 pt on screen
     }
 
     // --- GEOMETRY: what's inside what ----------------------------------------

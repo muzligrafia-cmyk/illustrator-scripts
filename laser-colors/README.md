@@ -10,3 +10,5 @@ Applies laser colours to the selection with hotkeys (needs AutoHotkey v2; RGB do
 | Alt+3 | Marking: black stroke |
 | Alt+4 | Engraving: black fill |
 | Alt+5 | Outer cut: pink stroke |
+
+New strokes are 1 pt, also in Large Canvas documents (artboards over 5.77 m).
