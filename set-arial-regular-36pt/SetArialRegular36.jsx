@@ -3,7 +3,7 @@
   --------------------------------------------------------------
   Sets all EDITABLE text (point text & area/paragraph text) to:
       Font:  Arial, Regular (not Narrow/Condensed/Bold/Italic)
-      Size:  36 pt
+      Size:  36 pt (also in Large Canvas documents)
 
   Behavior:
   - If one or more objects are selected, only the text frames
@@ -24,6 +24,11 @@
     }
 
     var doc = app.activeDocument;
+
+    // Large Canvas documents (artboards over 5.77 m) store every size at 1/10,
+    // so 36 pt has to be written as 36 / scaleFactor (10 there, 1 normally).
+    var SF = 1;
+    try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
 
     // ---------------------------------------------------------
     // 1. Locate a proper "Arial Regular" TextFont on the system.
@@ -115,7 +120,7 @@
         try {
             var range = frame.textRange; // all characters in this text frame
             range.characterAttributes.textFont = arialRegular;
-            range.characterAttributes.size = 36;
+            range.characterAttributes.size = 36 / SF;   // 36 pt on screen
             changedCount++;
         } catch (err) {
             // Skip frames that error out (e.g. locked/linked text) but keep going
