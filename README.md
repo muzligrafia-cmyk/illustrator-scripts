@@ -25,6 +25,7 @@ The scripts work in Large Canvas documents too (files with an artboard over 5.77
 | [paste-to-replace](paste-to-replace) | Replaces selected objects with copied artwork |
 | [find-and-replace](find-and-replace) | Finds and replaces live text |
 | [rearrange-artboards](rearrange-artboards) | Renumbers and grids artboards by visual order |
+| [create-individual-artboards](create-individual-artboards) | Gives each selected artwork its own artboard, in a grid |
 | [rhinoselect](rhinoselect) | Rhino-style window and crossing selection |
 | [rhino-explode-for-illustrator](rhino-explode-for-illustrator) | Breaks paths into segments |
 | [exploded-axonometry](exploded-axonometry) | Makes exploded axonometric views or rows of layers |
