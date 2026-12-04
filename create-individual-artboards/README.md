@@ -22,4 +22,4 @@ While you're typing live text, Shift + 0 still types § as usual.
 
 Clipping masks always count by their mask shape, never by the hidden content inside them.
 
-Settings are saved to `CreateIndividualArtboards_settings.txt` next to the script.
+Settings are saved to `CreateIndividualArtboards_settings.txt` next to the script. If that folder can't be written to, they go to `%AppData%\CreateIndividualArtboards` instead.

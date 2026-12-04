@@ -30,7 +30,22 @@
     } catch (e) {
         SCRIPT_DIR = Folder.userData;
     }
-    var SETTINGS_FILE = new File(SCRIPT_DIR.fsName + "/CreateIndividualArtboards_settings.txt");
+    // Settings live next to the script. If that folder can't be written to
+    // (e.g. inside Program Files), they go to AppData\Roaming\CreateIndividualArtboards instead.
+    var SETTINGS_NAME = "CreateIndividualArtboards_settings.txt";
+    var SETTINGS_LOCAL = new File(SCRIPT_DIR.fsName + "/" + SETTINGS_NAME);
+    var BACKUP_DIR = new Folder(Folder.userData.fsName + "/CreateIndividualArtboards");
+    var SETTINGS_BACKUP = new File(BACKUP_DIR.fsName + "/" + SETTINGS_NAME);
+
+    // The newest existing settings file, or null
+    function findSettingsFile() {
+        var a = SETTINGS_LOCAL.exists ? SETTINGS_LOCAL : null;
+        var b = SETTINGS_BACKUP.exists ? SETTINGS_BACKUP : null;
+        if (a && b) {
+            try { return (b.modified > a.modified) ? b : a; } catch (e) { return a; }
+        }
+        return a || b;
+    }
 
     function setResult(v) {
         try { CIA_RESULT = v; } catch (e) {}
@@ -93,10 +108,11 @@
     function loadSettings() {
         var s = clone(DEFAULTS);
         var legacyNoPadding = false;   // old settings files had a padding on/off switch
-        if (!SETTINGS_FILE.exists) return { s: s, found: false };
+        var SETTINGS_FILE = findSettingsFile();
+        if (!SETTINGS_FILE) return { s: s, found: false };
         try {
             SETTINGS_FILE.encoding = "UTF-8";
-            SETTINGS_FILE.open("r");
+            if (!SETTINGS_FILE.open("r")) return { s: s, found: false };
             while (!SETTINGS_FILE.eof) {
                 var line = SETTINGS_FILE.readln();
                 var i = line.indexOf("=");
@@ -127,18 +143,29 @@
         return { s: s, found: true };
     }
 
-    function saveSettings(s) {
+    function writeSettingsTo(f, s) {
         try {
-            SETTINGS_FILE.encoding = "UTF-8";
-            SETTINGS_FILE.open("w");
-            SETTINGS_FILE.writeln("# CreateIndividualArtboards settings - lengths are in points");
+            f.encoding = "UTF-8";
+            if (!f.open("w")) return false;
+            var ok = f.writeln("# CreateIndividualArtboards settings - lengths are in points");
             for (var k in DEFAULTS) {
-                if (DEFAULTS.hasOwnProperty(k)) SETTINGS_FILE.writeln(k + "=" + s[k]);
+                if (DEFAULTS.hasOwnProperty(k)) ok = f.writeln(k + "=" + s[k]) && ok;
             }
-            SETTINGS_FILE.close();
+            f.close();
+            return ok && f.exists;
         } catch (e) {
-            try { SETTINGS_FILE.close(); } catch (e2) {}
+            try { f.close(); } catch (e2) {}
+            return false;
         }
+    }
+
+    function saveSettings(s) {
+        if (writeSettingsTo(SETTINGS_LOCAL, s)) return true;
+        try { if (!BACKUP_DIR.exists) BACKUP_DIR.create(); } catch (e) {}
+        if (writeSettingsTo(SETTINGS_BACKUP, s)) return true;
+        alert("Couldn't save your settings, so Shift + 0 will keep opening this panel.\n\n" +
+              "Tried:\n" + SETTINGS_LOCAL.fsName + "\n" + SETTINGS_BACKUP.fsName);
+        return false;
     }
 
     // Link / unlink icons (PNG data, made from linked.svg + unlinked.svg)
