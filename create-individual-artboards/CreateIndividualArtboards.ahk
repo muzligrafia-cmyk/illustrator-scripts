@@ -1,7 +1,6 @@
 ; CreateIndividualArtboards.ahk  (AutoHotkey v2)
 ; ------------------------------------------------------------
-; Shift + 0         -> quick run with the last-used settings
-; Shift + Alt + 0   -> options panel, then run
+; Shift + 0  -> opens the options panel with your last-used settings
 ;
 ; Keep this file in the same folder as CreateIndividualArtboards.jsx.
 ; Only active while Illustrator is the window in front.
@@ -13,11 +12,10 @@
 global CIA_JSX := A_ScriptDir "\CreateIndividualArtboards.jsx"
 
 #HotIf WinActive("ahk_exe Illustrator.exe")
-$+0:: RunCIA("quick")
-$+!0:: RunCIA("options")
+$+0:: RunCIA()
 #HotIf
 
-RunCIA(mode) {
+RunCIA() {
     if !FileExist(CIA_JSX) {
         MsgBox "Can't find CreateIndividualArtboards.jsx next to this .ahk file.", "CreateIndividualArtboards"
         return
@@ -34,10 +32,8 @@ RunCIA(mode) {
 
     ; Forward slashes + escaped apostrophes so the path is safe inside JavaScript
     jsxPath := StrReplace(StrReplace(CIA_JSX, "\", "/"), "'", "\'")
-    dirPath := StrReplace(StrReplace(A_ScriptDir, "\", "/"), "'", "\'")
 
-    code := "var CIA_MODE='" mode "'; var CIA_DIR='" dirPath "'; var CIA_RESULT='';"
-          . " $.evalFile(new File('" jsxPath "')); CIA_RESULT;"
+    code := "var CIA_RESULT=''; $.evalFile(new File('" jsxPath "')); CIA_RESULT;"
 
     try result := ai.DoJavaScript(code)
     catch as err {
@@ -46,6 +42,6 @@ RunCIA(mode) {
     }
 
     ; You were typing text -> type the § that Shift + 0 normally gives
-    if (mode = "quick" && result = "TEXT")
+    if (result = "TEXT")
         Send "{U+00A7}"
 }

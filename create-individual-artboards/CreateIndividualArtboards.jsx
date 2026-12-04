@@ -5,14 +5,13 @@
     Artboards are laid out in a tidy grid, numbered in visual order
     (rows left -> right, top -> bottom), and the artwork moves with them.
 
-    Hotkeys (via CreateIndividualArtboards.ahk):
-        Shift + 0         quick run with the last-used settings
-        Shift + Alt + 0   options panel, then run
+    Shift + 0 (via CreateIndividualArtboards.ahk) opens the options panel,
+    filled in with your last-used settings. Enter / Create runs it.
+    Running it from File > Scripts does the same.
 
-    Run from File > Scripts it opens the options panel.
-
-    Settings are saved next to this file in
-    CreateIndividualArtboards_settings.txt (all lengths stored in points).
+    Settings are saved to
+    %AppData%\CreateIndividualArtboards\CreateIndividualArtboards_settings.txt
+    (all lengths stored in points).
 
     If you're typing live text, Shift + 0 does nothing here and the .ahk
     types a § character instead, so the hotkey never gets in your way.
@@ -23,29 +22,11 @@
     // ---------------------------------------------------------------
     //  How we were launched
     // ---------------------------------------------------------------
-    var MODE = (typeof CIA_MODE !== "undefined") ? CIA_MODE : "options";
-    var SCRIPT_DIR;
-    try {
-        SCRIPT_DIR = (typeof CIA_DIR !== "undefined") ? new Folder(CIA_DIR) : File($.fileName).parent;
-    } catch (e) {
-        SCRIPT_DIR = Folder.userData;
-    }
-    // Settings live next to the script. If that folder can't be written to
-    // (e.g. inside Program Files), they go to AppData\Roaming\CreateIndividualArtboards instead.
+    // Settings live in AppData, which can always be written to
+    // (the script itself may sit in a protected system folder).
     var SETTINGS_NAME = "CreateIndividualArtboards_settings.txt";
-    var SETTINGS_LOCAL = new File(SCRIPT_DIR.fsName + "/" + SETTINGS_NAME);
-    var BACKUP_DIR = new Folder(Folder.userData.fsName + "/CreateIndividualArtboards");
-    var SETTINGS_BACKUP = new File(BACKUP_DIR.fsName + "/" + SETTINGS_NAME);
-
-    // The newest existing settings file, or null
-    function findSettingsFile() {
-        var a = SETTINGS_LOCAL.exists ? SETTINGS_LOCAL : null;
-        var b = SETTINGS_BACKUP.exists ? SETTINGS_BACKUP : null;
-        if (a && b) {
-            try { return (b.modified > a.modified) ? b : a; } catch (e) { return a; }
-        }
-        return a || b;
-    }
+    var SETTINGS_DIR = new Folder(Folder.userData.fsName + "/CreateIndividualArtboards");
+    var SETTINGS_FILE = new File(SETTINGS_DIR.fsName + "/" + SETTINGS_NAME);
 
     function setResult(v) {
         try { CIA_RESULT = v; } catch (e) {}
@@ -108,8 +89,7 @@
     function loadSettings() {
         var s = clone(DEFAULTS);
         var legacyNoPadding = false;   // old settings files had a padding on/off switch
-        var SETTINGS_FILE = findSettingsFile();
-        if (!SETTINGS_FILE) return { s: s, found: false };
+        if (!SETTINGS_FILE.exists) return { s: s, found: false };
         try {
             SETTINGS_FILE.encoding = "UTF-8";
             if (!SETTINGS_FILE.open("r")) return { s: s, found: false };
@@ -160,34 +140,34 @@
     }
 
     function saveSettings(s) {
-        if (writeSettingsTo(SETTINGS_LOCAL, s)) return true;
-        try { if (!BACKUP_DIR.exists) BACKUP_DIR.create(); } catch (e) {}
-        if (writeSettingsTo(SETTINGS_BACKUP, s)) return true;
-        alert("Couldn't save your settings, so Shift + 0 will keep opening this panel.\n\n" +
-              "Tried:\n" + SETTINGS_LOCAL.fsName + "\n" + SETTINGS_BACKUP.fsName);
+        try { if (!SETTINGS_DIR.exists) SETTINGS_DIR.create(); } catch (e) {}
+        if (writeSettingsTo(SETTINGS_FILE, s)) return true;
+        alert("Couldn't save your settings, so the panel won't remember them next time.\n\n" +
+              "Tried: " + SETTINGS_FILE.fsName);
         return false;
     }
 
-    // Link / unlink icons (PNG data, made from linked.svg + unlinked.svg)
+    // Link / unlink icons as vector outlines (from linked.svg + unlinked.svg), in a 0..1 box
     var ICONS = {
-    "linked_dark": "\x89PNG\x0d\x0a\x1a\x0a\x00\x00\x00\x0dIHDR\x00\x00\x00\x1e\x00\x00\x00\x1e\x08\x06\x00\x00\x00;0\xae\xa2\x00\x00\x00\x06bKGD\x00\xff\x00\xff\x00\xff\xa0\xbd\xa7\x93\x00\x00\x02\x85IDATH\x89\xedT=k\x14Q\x14=\xf7:\xd1\xdd\xf1+V*\xa8l \xd1\xec\xbe\x8d\xacE\x94\xe8?\x10\xb4J\x22\xa6PD\x08**\x9a\xc2\xdf`\x84TB@\x88 \x22\x8ah\xa3(Z\xc4B\x8b\x14\xc2\xc6\x10\xf3^\x02Z\x04\xbf\x1a\xb1q\xa3\xb8;\xce\xbb\x16\xbe]&\x9b\x99\x0d\x96\xc2\x9c\xea\xbew\xcf\xb9_3\xef\x02)R\xa4\xf8\xdfAI\x8eR\xa9\xd4\x1e\x86a\xac\x9f\x88j\xb3\xb3\xb3?\x00\xa0\xb3\xb3s]6\x9b\xf5\xe3x\xd6\xda@k\xbd\xb4Zb.\x14\x0aC\x00\xce\x00\xe8\x05\xb0v\x95\xa2\xbf\x11\xd1$\x80\xeb\x00\x86E\xe4D\x02\xef\xbb\x88L2\xf3\xa8\xd6\xfa\xf5\xb2\xc4\xb9\x5c.\xe3\xfb\xfe}\x00GWI\xb6\xb2r\xa2PDF\x88\xa8CD.\xb5\xa0Z\x00W\x8c1c\x8d\xc4J\xa9\x09\x119\xed\x08U\x11yID\x8bI\x11D\x84\x98\xb9(\x22}\xf5+f\xee\xb7\xd6\xf6\x01\xd8\x14\xa1z\x00\x14\x80\x03\x91\xbbAc\xcc\x03*\x16\x8b{\xad\xb53\xae\x88\x0f\x00\x0e\x1bcts\xb2\xee\xee\xee\x1c3_s]~\xd1Z_VJ\x1d\x17\x91;N\xfb\xce\x18\xb3\x07\x804k\x95R\xfd\x22r\xcf\x15\xf2\xd1\x18\xd3\xc1a\x18\xf6\xd7;'\xa2\xf3qI\x9do\x10\xc0\x00\x80\x01\x22z\x05@\xb4\xd6w\x01\xdcp\x94\xae|>\xbf/N\xab\xb5~\x08`\xdc\x1dw*\xa5\xfa\x98\x99\xbb\x5c\xe00\x93\xc9\xbcH\x1ao\x9d\xf7w\xd2\xf2$\xe2z\x1c\xb1\xbb\x90\x8c\xe7uCDv\xb3\xb5\xb6\xea\x0ek*\x95J\xec\xb3p\xa8\xd5\x9bokk\x8b\xf26D\xecj\x0b\xfd\xc6h,\x060S?y\x9ew2Ie\xad}\xd3P\xd5j\xe7\x9c\xc9\xee\xf9\xb9\xdae&^\x0d\x00h\xc4&\xa2iRJm\x13\x91\xf7\x00\xd6\x03\xf8%\x22#\xbe\xefO\x94\xcb\xe5 \xaa*\x95J\xedA\x10,\x8a\xc8f\x00\xbf\x01\x5c\x10\x91G\xcc|\xc4Q\x96\xdc7_\x86\x9e\x9e\x9e-a\x18^\x050\xec\xaa\x9b\x9a\x9f\x9f?D\x00\x90\xcf\xe7\xcf\x12\xd1x\x84_\x05\xf0\xb9)\xc64\x80g\x00nF\xee*\x00\xbe\xb6\xe8\xd2\x03\xb0\xc3M\x06\x00\x96\xac\xb5\x07\x17\x16\x16\xde66W\xa1P\xb8\x08`\x14@&)\x8a\x88\x8c\xba\xf7=\x06\xa0\xd5\xff\x10\x87O\xcc|lnnn\x0a\xcd\xbbZ)\xb5KDN\x11Q\xaf\xb5v+3\xaf\xd8\xd5\x22\xf2\xd4\xf3\xbc[A\x10\x0c\x11\xd1~\x00\xdb\x89\x88\x9by\x8e\x1b\xb8\xc9Mf\xb3\xd9\xdb\xe5r\xf9\xe7?\x16\x9b\x22E\x8a\x14+\xf1\x07\xdbF\xfcZ\xd4\x03*R\x00\x00\x00\x00IEND\xaeB`\x82",
-    "linked_white": "\x89PNG\x0d\x0a\x1a\x0a\x00\x00\x00\x0dIHDR\x00\x00\x00\x1e\x00\x00\x00\x1e\x08\x06\x00\x00\x00;0\xae\xa2\x00\x00\x00\x06bKGD\x00\xff\x00\xff\x00\xff\xa0\xbd\xa7\x93\x00\x00\x02zIDATH\x89\xed\x94\xbdk\x14Q\x14\xc5\x7f\xf7m\xa2A\xe3\xcel\x021\x06\x15S\xa8\x85\x22XD\x89\xfe\x07\x82VI\xc4\x14\x8a\x08!\x8a\x8a\xa6\xf0o0B*! D\x10\x11E\xb4Q\x14-b\xa1E\x0a\x8b\x18\x10+-\x82_\x8d\xb8\xf3\xe1\x1a6\xbb\x99w-|\x1b&\x9b\xc9\x06KaO5\xef\xbes\xee9of\xde\x85&\x9ah\xe2\x7f\x87\xac\xb5\x11\x04\x81/\x22\x99\xfb\xe5r\xb9\xd2\xdd\xdd\xfd\x1b@U7FQ\xb4)\x8bW\xa9T\xaa]]]\xa5\x86\xc6\xaaj\xe28\x1e\xb6\xd6\x8e\x8aH\x1f\xb0a\x9d\xd0?\x81ic\xccMU\x1dQ\xd5\xd3k\xf0b`ZD\xc6=\xcf{\xbb\xc2XU\xdb\xe28~\xa8\xaa'\xd61\xcbB\x22\x22c@\xaf\xaa^i\xc0\xb3\xaaz\xadP(L,\x1b\x87a8\x05\x9cs\x84E\xe050\xdf\xa0\x89\x00\xfb\x81~\xb7\xd6\x5c.7\x90$I?\x90O\xf1Z\x80}\xc0\xe1Tm\xc8\xf7\xfdGR,\x16\x0f\x18c\xe6\x5c\xb3\xcfI\x92\x1c\xeb\xec\xec\xfcP\xef\x14\x04\xc1.\x11\xb9\x01 \x22\xdf\xf3\xf9\xfc\xd58\x8eO\xa9\xea=\xa7\xfd\xe8y\xde^\x11\xd1zm\x18\x86\x03\xc0\x03\x17\xe4\x8b\xe7y\xbdFD\x06j'\xb7\xd6^\xcc2ufC\xc0 0h\xad}#\x22\xeay\xde}\xe0\x96\xa3\xec\x8e\xa2\xe8`\x96\xd6\xf7\xfd\xc7\xaa:\xe9\x96;\x82 \xe87\x22\xb2\xdb\x15\x92r\xb9\xfc\xaa\xc1\xeb\xad\xf1\xd4\xf7\xfdg\xa9@O38\xab`\x8cy\x99\xd2\xec1\x22\xb2\xe8\xd6\xb9\xf6\xf6\xf6\xcck\xe1P\xa9\xe9\xc20\x5c\xe6\xa9j{\xeay1S\xf9woK*D\xc5Xk\xe7j\x85$I\xce40~\x97J|\xc153\xc0h\xad70\xb7\xa6\x1a\x96{\x1bcf\xa5T*u/--}\x026\x03e`\xcc\xf3\xbc)\x11\xa9\xa6Un\xa0\xcc\x03\x1e\xb0\x04\x5cjmm}R\xadV\x8f\xbb0%\xf7\xcdW \x0c\xc3\x02p\x1d\x18qag\x0a\x85\xc2\xd1\xdau:\x0fL\xa6\xf8\x8b\xc0\xb7\xba\x1e\xb3\xaa\xfaBDn\xa7j\xbf\x80\x1f\x0dN\xd9\x02l\x07\x8c[\x97\xac\xb5G:::\xde/O\xae(\x8a.\xab\xea8\xd0\xd6\xa0\xd1\xb8\xbb\xdf\x13@\xa3\xff!\x0b_\x8d1'\xf3\xf9\xfc\x0c\xf5\xb3\xbaX,\xee\xcc\xe5rg\xad\xb5}\x22\xb25k\x96\xab\xeas\x11\xb9\x03\x0c\x8b\xc8!U\xdd\x96:Q=\xaa\xee\xcdM/,,\xdc\xed\xe9\xe9Y\xf8\xc7\xb0M4\xd1D\x13\xab\xf1\x07\xbc\xc6\xf4)\xa2\x13Z\x09\x00\x00\x00\x00IEND\xaeB`\x82",
-    "unlinked_dark": "\x89PNG\x0d\x0a\x1a\x0a\x00\x00\x00\x0dIHDR\x00\x00\x00\x1e\x00\x00\x00\x1e\x08\x06\x00\x00\x00;0\xae\xa2\x00\x00\x00\x06bKGD\x00\xff\x00\xff\x00\xff\xa0\xbd\xa7\x93\x00\x00\x03\xbaIDATH\x89\xed\x96_h\x1cU\x14\xc6\xbfsfv\xd8Q\xc9j\xcc\xa6J\x97\x18C\xb2\xd9\xcc\xdd\xac\x7fJ\x11\xa4-(4P5/\xa9T\xfb`i\x0a\x8a\xa0\x82}PD\x10\xdf,\x22\x15\xf4\xa5O\x8a(\x86>\x08\x15\x22\xa1\x0dh\x03\xf1\x1f\xa5\x914\xce\xec\xb2\x8dF\x8b\xc1T\x92\x18\x15\x1bw\x93\xec=>\xf4N\x197\xd9$\xca\xc6\x17\xfd\x9e\xf6;\xf7\xdc\xfb\x9bsw\xce\xbd\x03\xfc\xd7dU\x072\x99\xcc\x8e\xc6\xc6\xc6\xe5\xf9\xf9\xf9\xc5\xad\x04s\xd4(\xa5\x0e3\xf3y\xdb\xb6\xbf\xced2\xe9\x7f\x0d\xac\xb5v\xcd\xcf[\x98y8\x97\xcb\xa5\xb6\x0aL\xd5\x0f\xa2\x94z_D\x1e5~\x92\x99w\xfb\xbe\xffS\xbd\xc1\x5c\xe5u<\x1e?\x04`\xc8\xf8\x0e\xad\xf5\x99\xee\xee\xee\x9b\xea\x0d\xae\xae\x18\x00\x90J\xa5\xdc\x86\x86\x86\xd3\x00\xf6\x00\x00\x11}aY\xd6\xde\x89\x89\x89+[\x0a\x06\x80\xf6\xf6\xf6\x06\xc7q\xce\x02\xb8\x1b\x00Dd\x98\x99{\x99\xf9\xfa\xcd,\xbc\xb0\xb0P\x9a\x9e\x9e\xfec\xd3\xe0l6\xdb\xa3\xb5~VD\x5c\xad\xf5\x11\xcb\xb2\x86\x00d\xcc\xf0\x00\x80\xef\x01\xbc\xb8\xa9\xaa\x88f\xb5\xd6CZ\xebc\xc5b\xb1X\x0bL\x9e\xe7\xbd\x01\xe0\x99H\xec\x13f~Bk\xfd1\x80\xdb\xccb'\xb4\xd6\x9a\x88\x9e\xda\x0c\xdc\xa8$\x22\xfd\x85B\xe1\xe4*\xb0R\xea\x05\x119f\xac&\xa2Q\x00\x93\x22\xf2\x91\x88\xe4\x8d\xdff\xc6_!\xa2\xb2\x88l_\x07\xe6\x00\xd8\x09@\x19\xbf,\x22{\x0a\x85\xc2\x97\xd7\xc0\xe9t\xba\xc9\xb6\xedK\x00\xae\x03\xf0\x1b\x80\x87\xf2\xf9\xfcht\x15\xa5\xd4\x1d\x222\x02\xe0F\x5c\xfd\xcf\x9f/\x14\x0a\xafmP))\xa5\x8e\x8a\xc8q\xe3?\xcb\xe7\xf3\xbb\x10\xb6\x93m\xdb\xbd\x06\x0a\x00/UC\x01 \x08\x82\x0b\xcc\xfc \x80+\xb8\xba\xe5\xaf*\xa5\x1e\xdf\x00,A\x10\xbc\x0e`\xd0\xf8{\xd3\xe9\xf4vD\xfa\xb8#\xcc\xb4,k\xb8\xd6*\xbe\xef\x7f\xce\xcc}\x00\x96\xccn\x9d\xe8\xea\xeazd\x038D\xe4t\xb8\x03\x8e\xe3tD\xc1\xe5H\xd2\x0d\xeb-\xe2\xfb\xfe0\x11\xf5\x03\xd0\x22b\x11\xd1{\x9e\xe7\xed[o\x0e37D\xec\xd250\x11}\x15F+\x95\xca\xe1\x8d*\x08\x82`@D\x9e66\x06\xe0\x03\xcf\xf3v\xaf\x95\xab\x94r\xb4\xd6\x07Ch\xa9T\xf2\x11^\x8b\x89D\xe2\x92eY\x87\x00$\x88hg2\x99\xa4\x96\x96\x96s333\xcb\xb5\xe0sss\xe7\x9b\x9a\x9aV\x88\xe8~\x001\x22\xeaK&\x93gfgg/\x879\xb9\x5c.\xa5\xb5~\x87\x88\xc2\x13p\xa0X,\x9eD\xb4\x9d<\xcf\xdbGD\x83\x22\x12\xde\xd1+\x00\xa6\x01\xe8\x1al\x11\x91'\x99\xb9GD\x9e3\x0b\xcfV*\x95\x03\xcc|\x9c\x88\xb6U\xb5\xdb\x8fD\xb4#\x08\x82\xcb\xa8>\xb9\xb2\xd9l\x9f\x88\xbc-\x22\x89\xf5\xb6:\xa2\xdfEd/\x80#D\x14\xbe\xe1?\x10\xd1Q\x11y7\xd2)\x17\x98y\xbf\xef\xfb\xdf\x86\x13W\x1d\x99\x99L\xe6ff\xee\x07\xb0\x0b\xc0\xadD\xb4\xea+\xa5J?/..>\xe6\xba\xee\x9b\x00\x0e\x98\xd8$\x11\xbd,\x22=\x00\x86\x9a\x9b\x9bO\x8d\x8c\x8c\xacD'\xd5\xbc$\xfe\xae\x94R\x8e\x88|\x08 |\xc3\xc7\x1d\xc7\xb9o||\xfc\x97\xb5\xf2\xab\xef\xe3\x7f\xac \x08\x96\x5c\xd7}\x18\xc0\xa7&tg\xb9\x5c>\xd5\xda\xda\x1a_+\xbfn\x15\x87jkkK\xc4\xe3\xf1\xb3\x00\xee2\xa1A\xd7u\xf7\x8f\x8d\x8d\xfd\xa5C\xeaVq\xa8\xa9\xa9\xa9_\x89\xe8\x01\x00\xdf\x98Po\xa9Tz\xab:\xaf\xee\x15\x87\xea\xec\xec\xbc\xdd\xb6\xed\xd1\xb0\xa5\x88\xe8\x9e \x08\xce\x85\xe3u\xaf8T\xb1X\xfc\x0e@\x8f\xf9p\xc8\xc7b\xb1\x8b[\xc5\xfa_\xeb\xeaOLlXP\x7f\x9b\xd7\x8a\x00\x00\x00\x00IEND\xaeB`\x82",
-    "unlinked_white": "\x89PNG\x0d\x0a\x1a\x0a\x00\x00\x00\x0dIHDR\x00\x00\x00\x1e\x00\x00\x00\x1e\x08\x06\x00\x00\x00;0\xae\xa2\x00\x00\x00\x06bKGD\x00\xff\x00\xff\x00\xff\xa0\xbd\xa7\x93\x00\x00\x03=IDATH\x89\xedUMh\x5cU\x14\xfe\xbey\x93h5\xcc}\xc1\x82-i\x10\x17\x15\xc1E\xab\xa5\x14D\x85.\x1a\xa8\xe0\xa6-\x15\x17BSP\x04\xadhA\x10]\xe8\xaa]\xb9\xa8\x9b\xee\x5c\xb4P]\x08\xfd\xd1\x06\x09h\xa1-\x22\x22\xc5\xa2\x14l\x10+J\x084o\xee\xb9o\xc6\xd8ff\xee\xe9\xc2{\x87\xc7d&3\xca\xa4\x1b\xfb\xc1\x83w\xcf9\xf7|\xf7\xfc\xdd\x0b\xfc\xef!\x22\xdb\xf2<_\xbf\xd6<\xa5\xe2\xc2Z{\x00\xc0\x0f\xde\xfb\x9f\xf2<\x7f\xec\xae\x11\x93\x5c\x17~7x\xefg\xb3,\xdb\xb4\x96\xe4m\xa8jID>\x15\x11\x0d\xdf\xf5z\xbd\xfe\xf0Zp\xb1\x0b\xf9\x88s\xee\x0c\x80\xe7\x83\xe8*\x80\x9di\x9a\xdaa\x12\x97:\x05$\x1b\xb5Zm\x1f\x80\x8bA\xb4\x05\xc0\xf9\x85\x85\x85\x07\x87I\xbc\x22\xe2\x88,\xcb*I\x92\x5c\x00\xf0T\x10\xcd\x1ac^p\xce\x0dt\x80Z\xadvkrr\xf2\xef\x81\x89Ed\x0a\xc0[\x00\xd6\x018\x08`\x06\xc0\xe3A}\x0a\xc0\x0d\x00\xef\x0dB\x0e\xe0&\xc9\x19\x92G+\x95\xca/]\x89U\x95\x22r\x8c\xe4\xa1\x82\xfe\x1b\x00\xaf\x02\xf8\x1a\xc0#Av\x5cU=\xc9\xd7\x07$\x07\x80[$\xa7\x8d1\x9f\xad \x16\x91w\x01\x1c\x0dK\x0f\xe0\x12\x809U\xfd\xb2T*]S\xd5K\x00b\x87\x1f!y[U'z1\x91\x1c\x05\xb0]U\x9f\x08\xa2\x06\xc9\xe7\x8c1\xdf\xb5\x8d\xf2<_/\x22\x7f\x85\x11r\xd5j\xf5\xd9NG\xd6\xda-\x22b\x0b\xa3\xf6N\xbf0U\x95\xd6\xda\xc3q\x8f\xb5\xf6r\xa7\xd3\xe9\xa8t\xce\xbd\xd9\xcbQ\x9e\xe7O\x8bH=\xd8z\x11y\xa5\x1f9\x008\xe7\xce\xc5=\x8b\x8b\x8b\x13\x88\xe3Drs!E\xb3\xbd\x1cT*\x95o\x01\xec\x01\xb0\x1c\xcat\x5cD^\x1c\x80\xfb\xab\xe8>I\x92\xcdE\xe2\xdb\xd1\xc2{?\xb6\x9a\x874MgIN\x87>H\x00\x9ct\xce\xed^m\x8f\xaaV\xe2\x7f\x92$\xcbm\xe2V\xabu\xa5`t\xa0\xdf\xf1\x8d1\xa7\x00\xbc\x11\x96#\xaa\xfay\xb7\xbe\x08\xfeF\x01\xbc\x14\x96\xcb\x8dF\xe3\xe7\xa2\xf2>\x11\xf9=\xd6\xc1Z\xfb\xe1\xfc\xfc\xfc\x03\xfd\x0e \x22\xef\x17\x9aM\xac\xb5O\x16\xf5Y\x96mr\xce\x9d-4\xd7\x89\xa8k\x8f\x93sn\xb7\xaa~\x11\xd2\x07\x00M\x00\x7f\x86\x94v\x0d\x06\xc0k\x00\xa6\x00\xc4\x0e\xbf\xa9\xaa\xfbI~\x14F\xaf=n$\xe7\x93$\xd9666\xb6\x80\xce\x9b\xcbZ\xbb\x87\xe4'\x00L\xbfh\x03\xea$w\xa9\xeaA\x00\xb1\xc3\xff\x00\xf06\x80\x13\x00b\xd6\xae\x02\xd8\x9b\xa6\xe9\xaf+\x22\x8e\xc8\xf3\xfc!\xef\xfd4\xc9gTuc!\x03\xbdP-\x97\xcb/7\x9b\xcd\x8f\x01\xec\x0f\xb2\xb9r\xb9\xfcA\xab\xd5\x9aR\xd5\x19c\xcci\x92\xcd\xe2\xa6\x9e\x8f\xc4\xbf\x85\xaa\x8e\x86\xe74v\xf8\x8f\xaa\xbas||\x5c\xba\xd9\xafx\x16\xff+H./--\xed#\x19o\xa7\xad$O\xab\xea\xfd\xc3\xe2X\x15\xd5j\xd5\x88\xc8\x95\xc2MxNUG\xee\x0ay\xbd^\xdf \x22s\xdd\xc6(bh5\xee\x84\x88<\x1a^\xb8\x09\xfcS\x8a\x1d\xc6\x98\xef\xa3~h5\xeeD\x9a\xa6\xbf%I2\x05\xe0\x86\xaa^\xf3\xde__+\xae{X\x15w\x00\x82\x9b\xc7w\x0c\xadR\x8c\x00\x00\x00\x00IEND\xaeB`\x82"
+        linked: [[0.3489,0.6051,0.3394,0.6051,0.33,0.6051,0.3206,0.6051,0.3111,0.6051,0.3017,0.6051,0.2923,0.6051,0.2829,0.6051,0.2734,0.6051,0.264,0.6051,0.2546,0.6051,0.2451,0.6051,0.2357,0.6051,0.2263,0.6051,0.2169,0.6051,0.2074,0.6051,0.1975,0.6047,0.1879,0.6034,0.1785,0.6012,0.1695,0.5983,0.1608,0.5946,0.1525,0.5902,0.1446,0.5851,0.1372,0.5794,0.1304,0.573,0.124,0.5662,0.1183,0.5588,0.1132,0.5509,0.1088,0.5426,0.1051,0.5338,0.1022,0.5248,0.1001,0.5153,0.09873,0.5057,0.09829,0.4957,0.09873,0.4858,0.1001,0.4761,0.1022,0.4667,0.1051,0.4576,0.1088,0.4488,0.1132,0.4405,0.1183,0.4326,0.124,0.4252,0.1304,0.4182,0.1372,0.4119,0.1446,0.4062,0.1525,0.401,0.1608,0.3966,0.1695,0.3929,0.1785,0.3899,0.1879,0.3878,0.1975,0.3865,0.2074,0.386,0.2171,0.386,0.2268,0.386,0.2365,0.386,0.2461,0.386,0.2558,0.386,0.2655,0.386,0.2752,0.386,0.2849,0.386,0.2945,0.386,0.3042,0.386,0.3139,0.386,0.3236,0.386,0.3333,0.386,0.3429,0.386,0.3526,0.386,0.3623,0.386,0.372,0.386,0.3817,0.386,0.3913,0.386,0.401,0.386,0.4107,0.386,0.4204,0.386,0.4301,0.386,0.4397,0.386,0.4494,0.386,0.4593,0.3865,0.4688,0.3878,0.4781,0.39,0.4871,0.3929,0.4957,0.3966,0.5028,0.4002,0.5096,0.4043,0.5159,0.4088,0.5217,0.4137,0.5283,0.4201,0.5343,0.4269,0.5398,0.4343,0.5446,0.442,0.5487,0.4502,0.5522,0.4587,0.5549,0.4676,0.5569,0.4767,0.5582,0.4861,0.5586,0.4957,0.5582,0.5053,0.5569,0.5147,0.5549,0.5238,0.5522,0.5326,0.5487,0.5411,0.5446,0.5492,0.5398,0.5569,0.5343,0.5642,0.5283,0.5711,0.5217,0.5774,0.5283,0.5789,0.535,0.5797,0.542,0.58,0.5515,0.58,0.5609,0.58,0.5704,0.58,0.5798,0.58,0.5893,0.58,0.5988,0.58,0.6082,0.58,0.6177,0.58,0.6271,0.58,0.6311,0.5714,0.6346,0.5626,0.6377,0.5535,0.6403,0.5443,0.6424,0.5348,0.6441,0.5252,0.6453,0.5155,0.646,0.5057,0.6463,0.4957,0.646,0.4858,0.6453,0.4759,0.6441,0.4662,0.6424,0.4567,0.6403,0.4472,0.6377,0.438,0.6346,0.4288,0.6311,0.4199,0.6271,0.4111,0.623,0.4025,0.6184,0.3941,0.6131,0.386,0.6076,0.3781,0.6016,0.3705,0.5953,0.3632,0.5886,0.3562,0.5816,0.3495,0.5743,0.3432,0.5666,0.3372,0.5587,0.3316,0.5504,0.3264,0.5419,0.3216,0.5331,0.3172,0.5241,0.3133,0.5149,0.3097,0.5054,0.3066,0.4957,0.304,0.4867,0.3019,0.4776,0.3003,0.4684,0.2991,0.459,0.2985,0.4494,0.2983,0.4397,0.2983,0.4301,0.2983,0.4204,0.2983,0.4107,0.2983,0.401,0.2983,0.3913,0.2983,0.3817,0.2983,0.372,0.2983,0.3623,0.2983,0.3526,0.2983,0.3429,0.2983,0.3333,0.2983,0.3236,0.2983,0.3139,0.2983,0.3042,0.2983,0.2945,0.2983,0.2849,0.2983,0.2752,0.2983,0.2655,0.2983,0.2558,0.2983,0.2461,0.2983,0.2365,0.2983,0.2268,0.2983,0.2171,0.2983,0.2074,0.2983,0.197,0.2986,0.1866,0.2994,0.1765,0.3007,0.1665,0.3026,0.1566,0.3049,0.147,0.3077,0.1376,0.311,0.1284,0.3148,0.1195,0.319,0.1108,0.3236,0.1023,0.3287,0.09419,0.3341,0.08633,0.34,0.07877,0.3462,0.07153,0.3528,0.06463,0.3597,0.05807,0.3669,0.05187,0.3745,0.04605,0.3824,0.04061,0.3905,0.03557,0.399,0.03095,0.4077,0.02676,0.4167,0.02301,0.4259,0.01972,0.4353,0.01689,0.4449,0.01455,0.4547,0.0127,0.4647,0.01137,0.4749,0.01056,0.4852,0.01029,0.4957,0.01056,0.5062,0.01137,0.5165,0.0127,0.5267,0.01455,0.5367,0.01689,0.5465,0.01972,0.5561,0.02301,0.5655,0.02676,0.5747,0.03095,0.5837,0.03557,0.5924,0.04061,0.6008,0.04605,0.609,0.05187,0.6168,0.05807,0.6244,0.06463,0.6316,0.07153,0.6385,0.07877,0.6451,0.08633,0.6513,0.09419,0.6571,0.1023,0.6625,0.1108,0.6676,0.1195,0.6722,0.1284,0.6764,0.1376,0.6801,0.147,0.6834,0.1566,0.6863,0.1665,0.6886,0.1765,0.6904,0.1866,0.6918,0.197,0.6926,0.2074,0.6929,0.2171,0.6929,0.2268,0.6929,0.2365,0.6929,0.2461,0.6929,0.2558,0.6929,0.2655,0.6929,0.2752,0.6929,0.2849,0.6929,0.2945,0.6929,0.3042,0.6929,0.3139,0.6929,0.3236,0.6929,0.3332,0.6929,0.3429,0.6929,0.3526,0.6929,0.3623,0.6929,0.372,0.6929,0.3816,0.6929,0.3913,0.6929,0.401,0.6929,0.4107,0.6929,0.4204,0.6929,0.43,0.6929,0.4397,0.6929,0.431,0.6881,0.4225,0.683,0.4143,0.6775,0.4064,0.6717,0.3987,0.6655,0.3913,0.659,0.3843,0.6522,0.3775,0.6451,0.3711,0.6376,0.365,0.6299,0.3592,0.6219,0.3539,0.6137], [0.7837,0.2983,0.774,0.2983,0.7644,0.2983,0.7547,0.2983,0.745,0.2983,0.7354,0.2983,0.7257,0.2983,0.716,0.2983,0.7064,0.2983,0.6967,0.2983,0.687,0.2983,0.6774,0.2983,0.6677,0.2983,0.658,0.2983,0.6484,0.2983,0.6387,0.2983,0.629,0.2983,0.6194,0.2983,0.6097,0.2983,0.6,0.2983,0.5904,0.2983,0.5807,0.2983,0.571,0.2983,0.5614,0.2983,0.5517,0.2983,0.5604,0.303,0.5688,0.3082,0.577,0.3137,0.5849,0.3195,0.5925,0.3257,0.5999,0.3322,0.607,0.3391,0.6137,0.3462,0.6202,0.3536,0.6263,0.3613,0.6321,0.3693,0.6375,0.3775,0.6426,0.386,0.652,0.386,0.6614,0.386,0.6708,0.386,0.6802,0.386,0.6896,0.386,0.699,0.386,0.7084,0.386,0.7178,0.386,0.7273,0.386,0.7367,0.386,0.7461,0.386,0.7555,0.386,0.7649,0.386,0.7743,0.386,0.7837,0.386,0.7937,0.3864,0.8033,0.3878,0.8128,0.3899,0.8218,0.3929,0.8306,0.3966,0.8389,0.401,0.8468,0.4061,0.8542,0.4118,0.861,0.4181,0.8674,0.425,0.8731,0.4325,0.8782,0.4403,0.8826,0.4487,0.8863,0.4574,0.8892,0.4666,0.8914,0.476,0.8927,0.4857,0.8931,0.4957,0.8927,0.5057,0.8914,0.5154,0.8892,0.5249,0.8863,0.534,0.8826,0.5427,0.8782,0.551,0.8731,0.5589,0.8674,0.5663,0.861,0.5731,0.8542,0.5795,0.8468,0.5852,0.8389,0.5902,0.8306,0.5946,0.8218,0.5983,0.8128,0.6012,0.8033,0.6034,0.7937,0.6047,0.7837,0.6051,0.774,0.6051,0.7644,0.6051,0.7547,0.6051,0.745,0.6051,0.7354,0.6051,0.7257,0.6051,0.716,0.6051,0.7064,0.6051,0.6967,0.6051,0.687,0.6051,0.6774,0.6051,0.6677,0.6051,0.658,0.6051,0.6484,0.6051,0.6387,0.6051,0.629,0.6051,0.6193,0.6051,0.6097,0.6051,0.6,0.6051,0.5903,0.6051,0.5807,0.6051,0.571,0.6051,0.5613,0.6051,0.5517,0.6051,0.542,0.6051,0.5323,0.6047,0.5228,0.6035,0.5135,0.6014,0.5045,0.5984,0.4957,0.5946,0.4887,0.591,0.482,0.587,0.4756,0.5825,0.4694,0.5774,0.4628,0.5711,0.4568,0.5643,0.4514,0.557,0.4466,0.5493,0.4424,0.5412,0.439,0.5327,0.4362,0.5239,0.4342,0.5148,0.433,0.5054,0.4326,0.4957,0.433,0.4861,0.4342,0.4766,0.4362,0.4675,0.439,0.4586,0.4424,0.4501,0.4466,0.442,0.4514,0.4342,0.4568,0.4269,0.4628,0.4201,0.4694,0.4137,0.4628,0.4123,0.4562,0.4114,0.4494,0.4111,0.44,0.4111,0.4305,0.4111,0.421,0.4111,0.4116,0.4111,0.4021,0.4111,0.3927,0.4111,0.3832,0.4111,0.3737,0.4111,0.3643,0.4111,0.3602,0.4199,0.3566,0.4288,0.3535,0.4379,0.3509,0.4471,0.3487,0.4565,0.347,0.4661,0.3458,0.4758,0.3451,0.4857,0.3449,0.4957,0.3451,0.5057,0.3458,0.5156,0.347,0.5254,0.3487,0.535,0.3509,0.5444,0.3535,0.5536,0.3566,0.5626,0.3602,0.5714,0.3643,0.58,0.3681,0.5887,0.3727,0.597,0.3777,0.6051,0.3833,0.6131,0.3893,0.6207,0.3957,0.628,0.4024,0.6351,0.4094,0.6418,0.4168,0.6481,0.4245,0.6541,0.4325,0.6597,0.4408,0.6649,0.4493,0.6698,0.4581,0.6741,0.4672,0.6781,0.4765,0.6816,0.486,0.6846,0.4957,0.6871,0.5048,0.6893,0.5139,0.6909,0.5232,0.692,0.5325,0.6926,0.542,0.6929,0.5517,0.6929,0.5613,0.6929,0.571,0.6929,0.5807,0.6929,0.5903,0.6929,0.6,0.6929,0.6097,0.6929,0.6193,0.6929,0.629,0.6929,0.6387,0.6929,0.6484,0.6929,0.658,0.6929,0.6677,0.6929,0.6774,0.6929,0.687,0.6929,0.6967,0.6929,0.7064,0.6929,0.716,0.6929,0.7257,0.6929,0.7354,0.6929,0.745,0.6929,0.7547,0.6929,0.7644,0.6929,0.774,0.6929,0.7837,0.6929,0.7942,0.6926,0.8045,0.6918,0.8146,0.6904,0.8246,0.6886,0.8344,0.6862,0.844,0.6834,0.8534,0.6801,0.8626,0.6763,0.8715,0.6721,0.8802,0.6675,0.8887,0.6625,0.8968,0.657,0.9047,0.6512,0.9123,0.645,0.9195,0.6384,0.9264,0.6315,0.933,0.6243,0.9392,0.6167,0.945,0.6088,0.9505,0.6007,0.9555,0.5922,0.9601,0.5835,0.9643,0.5746,0.9681,0.5654,0.9714,0.556,0.9742,0.5464,0.9766,0.5366,0.9784,0.5266,0.9798,0.5165,0.9806,0.5062,0.9809,0.4957,0.9806,0.4853,0.9798,0.475,0.9784,0.4648,0.9766,0.4548,0.9742,0.445,0.9714,0.4354,0.9681,0.426,0.9643,0.4168,0.9601,0.4078,0.9555,0.3991,0.9505,0.3907,0.945,0.3825,0.9392,0.3746,0.933,0.367,0.9264,0.3598,0.9195,0.3529,0.9123,0.3463,0.9047,0.3401,0.8968,0.3342,0.8887,0.3288,0.8802,0.3237,0.8715,0.3191,0.8626,0.3149,0.8534,0.3111,0.844,0.3078,0.8344,0.3049,0.8246,0.3026,0.8146,0.3007,0.8045,0.2994,0.7942,0.2986]],
+        unlinked: [[0.4809,0.386,0.4907,0.386,0.5005,0.386,0.5103,0.386,0.5201,0.386,0.5299,0.386,0.5397,0.386,0.5495,0.386,0.5593,0.386,0.5691,0.386,0.579,0.386,0.5888,0.386,0.5986,0.386,0.6084,0.386,0.6182,0.386,0.628,0.386,0.6378,0.386,0.6476,0.386,0.6574,0.386,0.6672,0.386,0.677,0.386,0.6869,0.386,0.6967,0.386,0.7065,0.386,0.7163,0.386,0.7261,0.386,0.7359,0.386,0.7457,0.386,0.7557,0.3864,0.7654,0.3878,0.7748,0.3899,0.7839,0.3929,0.7926,0.3966,0.801,0.401,0.8089,0.4061,0.8163,0.4118,0.8232,0.4181,0.8295,0.425,0.8353,0.4325,0.8404,0.4403,0.8448,0.4487,0.8485,0.4574,0.8515,0.4666,0.8537,0.476,0.855,0.4857,0.8554,0.4957,0.855,0.5057,0.8537,0.5154,0.8515,0.5249,0.8485,0.534,0.8448,0.5427,0.8404,0.551,0.8353,0.5589,0.8295,0.5663,0.8232,0.5731,0.8163,0.5795,0.8089,0.5852,0.801,0.5902,0.7926,0.5946,0.7839,0.5983,0.7748,0.6012,0.7654,0.6034,0.7557,0.6047,0.7457,0.6051,0.7371,0.6051,0.7284,0.6051,0.7198,0.6051,0.7111,0.6051,0.7024,0.6051,0.6938,0.6051,0.6851,0.6051,0.6918,0.6123,0.6985,0.6195,0.7051,0.6266,0.7118,0.6338,0.7185,0.641,0.7251,0.6481,0.7318,0.6553,0.7385,0.6625,0.7451,0.6696,0.7518,0.6768,0.7585,0.684,0.7651,0.6911,0.7754,0.6898,0.7854,0.688,0.7953,0.6857,0.805,0.683,0.8145,0.6797,0.8238,0.676,0.8328,0.6718,0.8416,0.6673,0.8501,0.6623,0.8583,0.6569,0.8663,0.6511,0.8739,0.6449,0.8812,0.6384,0.8882,0.6315,0.8948,0.6243,0.9011,0.6167,0.907,0.6089,0.9125,0.6008,0.9175,0.5924,0.9222,0.5837,0.9265,0.5747,0.9303,0.5656,0.9336,0.5562,0.9365,0.5465,0.9388,0.5367,0.9407,0.5267,0.942,0.5165,0.9429,0.5062,0.9431,0.4957,0.9429,0.4856,0.9421,0.4756,0.9409,0.4657,0.9391,0.456,0.9369,0.4464,0.9343,0.4371,0.9311,0.4279,0.9276,0.4189,0.9236,0.4102,0.9193,0.4017,0.9145,0.3934,0.9094,0.3854,0.9039,0.3777,0.898,0.3702,0.8918,0.363,0.8852,0.3562,0.8784,0.3496,0.8712,0.3434,0.8638,0.3376,0.856,0.3321,0.848,0.3269,0.8397,0.3222,0.8312,0.3178,0.8225,0.3138,0.8135,0.3103,0.8044,0.3072,0.795,0.3045,0.7855,0.3023,0.7757,0.3006,0.7659,0.2993,0.7559,0.2985,0.7457,0.2983,0.7358,0.2983,0.7259,0.2983,0.716,0.2983,0.7061,0.2983,0.6962,0.2983,0.6863,0.2983,0.6763,0.2983,0.6664,0.2983,0.6565,0.2983,0.6466,0.2983,0.6367,0.2983,0.6268,0.2983,0.6169,0.2983,0.607,0.2983,0.5971,0.2983,0.5872,0.2983,0.5772,0.2983,0.5673,0.2983,0.5574,0.2983,0.5475,0.2983,0.5376,0.2983,0.5277,0.2983,0.5178,0.2983,0.5079,0.2983,0.498,0.2983,0.488,0.2983,0.4781,0.2983,0.4682,0.2983,0.4583,0.2983,0.4484,0.2983,0.4385,0.2983,0.4286,0.2983,0.4187,0.2983,0.4088,0.2983,0.3989,0.2983,0.4052,0.305,0.4115,0.3118,0.4178,0.3185,0.4241,0.3253,0.4304,0.332,0.4367,0.3388,0.443,0.3455,0.4493,0.3523,0.4556,0.359,0.4619,0.3658,0.4682,0.3725,0.4745,0.3793], [0.4971,0.6051,0.4875,0.6051,0.4778,0.6051,0.4681,0.6051,0.4584,0.6051,0.4487,0.6051,0.4391,0.6051,0.4294,0.6051,0.4197,0.6051,0.41,0.6051,0.4003,0.6051,0.3906,0.6051,0.381,0.6051,0.3713,0.6051,0.3616,0.6051,0.3519,0.6051,0.3422,0.6051,0.3326,0.6051,0.3229,0.6051,0.3132,0.6051,0.3035,0.6051,0.2938,0.6051,0.2842,0.6051,0.2745,0.6051,0.2648,0.6051,0.2551,0.6051,0.2454,0.6051,0.2355,0.6047,0.2258,0.6034,0.2164,0.6012,0.2073,0.5983,0.1986,0.5946,0.1903,0.5902,0.1824,0.5851,0.175,0.5794,0.1681,0.573,0.1618,0.5662,0.1561,0.5588,0.151,0.5509,0.1466,0.5426,0.1429,0.5338,0.1399,0.5248,0.1378,0.5153,0.1364,0.5057,0.136,0.4957,0.1364,0.4858,0.1378,0.4761,0.1399,0.4667,0.1429,0.4576,0.1466,0.4488,0.151,0.4405,0.1561,0.4326,0.1618,0.4252,0.1681,0.4182,0.175,0.4119,0.1824,0.4062,0.1903,0.401,0.1986,0.3966,0.2073,0.3929,0.2164,0.3899,0.2258,0.3878,0.2355,0.3865,0.2454,0.386,0.2549,0.386,0.2643,0.386,0.2737,0.386,0.2831,0.386,0.2926,0.386,0.286,0.379,0.2794,0.3719,0.2729,0.3649,0.2663,0.3578,0.2597,0.3508,0.2531,0.3437,0.2466,0.3367,0.24,0.3296,0.2334,0.3226,0.2269,0.3155,0.2203,0.3085,0.2137,0.3014,0.2038,0.3033,0.194,0.3057,0.1844,0.3086,0.175,0.3119,0.1659,0.3157,0.157,0.3199,0.1483,0.3245,0.1399,0.3296,0.1317,0.335,0.1239,0.3408,0.1164,0.347,0.1091,0.3535,0.1023,0.3604,0.09571,0.3676,0.08953,0.3751,0.08372,0.383,0.07829,0.3911,0.07326,0.3995,0.06865,0.4081,0.06446,0.417,0.06071,0.4262,0.05742,0.4356,0.0546,0.4451,0.05226,0.4549,0.05042,0.4649,0.04908,0.475,0.04827,0.4853,0.048,0.4957,0.04827,0.5062,0.04909,0.5165,0.05043,0.5267,0.05228,0.5367,0.05463,0.5465,0.05746,0.5561,0.06076,0.5655,0.06452,0.5747,0.06873,0.5837,0.07336,0.5924,0.07841,0.6008,0.08385,0.609,0.08969,0.6168,0.0959,0.6244,0.1025,0.6316,0.1094,0.6385,0.1166,0.6451,0.1242,0.6513,0.1321,0.6571,0.1403,0.6625,0.1487,0.6676,0.1574,0.6722,0.1664,0.6764,0.1756,0.6801,0.185,0.6834,0.1946,0.6863,0.2045,0.6886,0.2145,0.6904,0.2246,0.6918,0.235,0.6926,0.2454,0.6929,0.2552,0.6929,0.265,0.6929,0.2748,0.6929,0.2847,0.6929,0.2945,0.6929,0.3043,0.6929,0.3141,0.6929,0.3239,0.6929,0.3337,0.6929,0.3435,0.6929,0.3533,0.6929,0.3631,0.6929,0.3729,0.6929,0.3827,0.6929,0.3925,0.6929,0.4023,0.6929,0.4121,0.6929,0.4219,0.6929,0.4318,0.6929,0.4416,0.6929,0.4514,0.6929,0.4612,0.6929,0.471,0.6929,0.4808,0.6929,0.4906,0.6929,0.5004,0.6929,0.5102,0.6929,0.52,0.6929,0.5298,0.6929,0.5396,0.6929,0.5494,0.6929,0.5592,0.6929,0.5691,0.6929,0.5789,0.6929,0.572,0.6855,0.5652,0.6782,0.5584,0.6709,0.5516,0.6636,0.5448,0.6563,0.538,0.649,0.5312,0.6417,0.5244,0.6344,0.5176,0.6271,0.5108,0.6198,0.504,0.6125], [0.1287,0.1026,0.1341,0.09833,0.1402,0.09493,0.1466,0.09251,0.1534,0.09114,0.1603,0.09083,0.1671,0.09162,0.1738,0.09346,0.1801,0.09632,0.1858,0.1001,0.1909,0.1048,0.8642,0.8267,0.8685,0.8322,0.8719,0.8382,0.8743,0.8446,0.8757,0.8514,0.876,0.8583,0.8752,0.8652,0.8733,0.8718,0.8705,0.8781,0.8667,0.8838,0.862,0.8889,0.8622,0.8887,0.8568,0.893,0.8508,0.8964,0.8443,0.8989,0.8376,0.9002,0.8307,0.9005,0.8238,0.8998,0.8171,0.8979,0.8109,0.895,0.8051,0.8912,0.8,0.8866,0.1268,0.1646,0.1225,0.1592,0.1191,0.1532,0.1167,0.1467,0.1153,0.14,0.115,0.1331,0.1158,0.1262,0.1176,0.1196,0.1205,0.1133,0.1243,0.1075,0.129,0.1024]]
     };
 
     // ---------------------------------------------------------------
     //  Theme + small custom controls
     // ---------------------------------------------------------------
-    var LIGHT_UI = false;
-    try { LIGHT_UI = app.preferences.getRealPreference("uiBrightness") >= 0.5; } catch (e) {}
 
-    function img(str) {
-        try { return ScriptUI.newImage(str); } catch (e) { return str; }
-    }
-    function linkImage(linked) {
-        var k = (linked ? "linked" : "unlinked") + (LIGHT_UI ? "_dark" : "_white");
-        return img(ICONS[k]);
+    // Draws one of the vector icons into a box (sharp at any display scaling)
+    function drawIcon(gr, shapes, x0, y0, size, col) {
+        var br = gr.newBrush(gr.BrushType.SOLID_COLOR, col);
+        for (var i = 0; i < shapes.length; i++) {
+            var pts = shapes[i];
+            gr.newPath();
+            gr.moveTo(x0 + pts[0] * size, y0 + pts[1] * size);
+            for (var k = 2; k < pts.length; k += 2) gr.lineTo(x0 + pts[k] * size, y0 + pts[k + 1] * size);
+            gr.closePath();
+            gr.fillPath(br);
+        }
     }
 
     // Is this control (and everything it sits in) enabled?
@@ -208,11 +188,22 @@
     function drawToggle(sw) {
         var gr = sw.graphics;
         var W = sw.size.width, H = sw.size.height;
-        var a = isLive(sw) ? 1 : 0.35;
-        var fg = LIGHT_UI ? [0.12, 0.12, 0.12, a] : [0.92, 0.92, 0.92, a];
-        var accent = [0.16, 0.52, 0.96, a];
-        var offTrack = LIGHT_UI ? [0.88, 0.88, 0.88, a] : [0.22, 0.22, 0.22, a];
-
+        var live = isLive(sw);
+        var on = sw.value;
+        var outline, track, knob;
+        if (!live) {                       // unavailable: flat dark grey, clearly "off limits"
+            outline = [0.36, 0.36, 0.36, 1];
+            track   = [0.24, 0.24, 0.24, 1];
+            knob    = [0.36, 0.36, 0.36, 1];
+        } else if (on) {
+            outline = [0.16, 0.52, 0.96, 1];
+            track   = [0.16, 0.52, 0.96, 1];
+            knob    = [1, 1, 1, 1];
+        } else {
+            outline = [0.88, 0.88, 0.88, 1];
+            track   = [0.22, 0.22, 0.22, 1];
+            knob    = [0.88, 0.88, 0.88, 1];
+        }
         function pill(x, y, w, h, col) {
             var br = gr.newBrush(gr.BrushType.SOLID_COLOR, col);
             gr.newPath(); gr.ellipsePath(x, y, h, h); gr.fillPath(br);
@@ -220,13 +211,12 @@
             gr.newPath(); gr.rectPath(x + h / 2, y, w - h, h); gr.fillPath(br);
         }
         var t = 2.5;
-        pill(0, 0, W, H, sw.value ? accent : fg);
-        pill(t, t, W - 2 * t, H - 2 * t, sw.value ? accent : offTrack);
-
+        pill(0, 0, W, H, outline);
+        pill(t, t, W - 2 * t, H - 2 * t, track);
         var d = H - 2 * t - 5;
-        var kx = sw.value ? (W - t - 2.5 - d) : (t + 2.5);
-        var knob = gr.newBrush(gr.BrushType.SOLID_COLOR, sw.value ? [1, 1, 1, a] : fg);
-        gr.newPath(); gr.ellipsePath(kx, t + 2.5, d, d); gr.fillPath(knob);
+        var kx = on ? (W - t - 2.5 - d) : (t + 2.5);
+        gr.newPath(); gr.ellipsePath(kx, t + 2.5, d, d);
+        gr.fillPath(gr.newBrush(gr.BrushType.SOLID_COLOR, knob));
     }
 
     var allToggles = [];
@@ -241,8 +231,12 @@
         sw.onDraw = function () { drawToggle(this); };
         var lbl = g.add("statictext", undefined, labelText);
         if (hintText) g.add("statictext", undefined, hintText);
+        var lastFlip = 0;
         function flip() {
             if (!isLive(sw)) return;
+            var now = new Date().getTime();
+            if (now - lastFlip < 250) return;
+            lastFlip = now;
             sw.value = !sw.value;
             redraw(sw);
             if (g.onChange) g.onChange();
@@ -259,13 +253,13 @@
     //  Options panel
     // ---------------------------------------------------------------
     var ALIGN_NAMES = ["Top left", "Top", "Top right",
-                       "Middle left", "Center", "Middle right",
+                       "Left", "Center", "Right",
                        "Bottom left", "Bottom", "Bottom right"];
-    var FIT_LABELS = ["No fit - keep original size",
-                      "Fit inside - keep aspect ratio",
-                      "Stretch to fill - distorts",
-                      "Fill width - keep aspect ratio (may overflow)",
-                      "Fill height - keep aspect ratio (may overflow)"];
+    var FIT_LABELS = ["No fit", "Fit inside", "Stretch", "Fill width", "Fill height"];
+    var FIT_TIPS = "No fit: artwork keeps its size\n" +
+                   "Fit inside: as big as fits, proportions kept\n" +
+                   "Stretch: fills the artboard, distorts\n" +
+                   "Fill width / Fill height: proportions kept, may overflow";
 
     function fmt(v) {
         var r = Math.round(v * 1000) / 1000;
@@ -276,14 +270,55 @@
         return isNaN(n) ? fallback : n;
     }
 
+    // 3 × 3 dot picker for the artwork position
+    function addAlignPicker(parent, value, onChange) {
+        var CELL = 30, SIZE = CELL * 3;
+        var g = parent.add("group");
+        g.preferredSize = g.minimumSize = g.maximumSize = [SIZE, SIZE];
+        g.value = value;
+        g.onDraw = function () {
+            var gr = this.graphics;
+            var live = isLive(this);
+            var fg = live ? [0.85, 0.85, 0.85, 1] : [0.36, 0.36, 0.36, 1];
+            var accent = live ? [0.16, 0.52, 0.96, 1] : [0.36, 0.36, 0.36, 1];
+            gr.newPath();
+            gr.rectPath(1, 1, SIZE - 2, SIZE - 2);
+            gr.strokePath(gr.newPen(gr.PenType.SOLID_COLOR, fg, 1.5));
+            for (var i = 0; i < 9; i++) {
+                var cx = CELL / 2 + (i % 3) * CELL, cy = CELL / 2 + Math.floor(i / 3) * CELL;
+                var d = (i === this.value) ? 16 : 7;
+                gr.newPath();
+                gr.ellipsePath(cx - d / 2, cy - d / 2, d, d);
+                gr.fillPath(gr.newBrush(gr.BrushType.SOLID_COLOR, i === this.value ? accent : fg));
+            }
+        };
+        g.addEventListener("mousedown", function (e) {
+            if (!isLive(g)) return;
+            var c = Math.max(0, Math.min(2, Math.floor(e.clientX / CELL)));
+            var r = Math.max(0, Math.min(2, Math.floor(e.clientY / CELL)));
+            g.value = r * 3 + c;
+            redraw(g);
+            if (onChange) onChange(g.value);
+        });
+        return g;
+    }
+
     function showDialog(S0) {
         var S = clone(S0);
         var unit = UNITS[unitIndex(S.unit)];
         var unitLabels = [];
+        var drawn = [];      // custom-drawn controls to repaint when things enable/disable
         allToggles = [];
 
-        var bigFont;
+        var bigFont, boldFont;
         try { bigFont = ScriptUI.newFont("dialog", "REGULAR", 15); } catch (e) {}
+        try { boldFont = ScriptUI.newFont("dialog", "BOLD", 15); } catch (e) {}
+
+        var w = new Window("dialog", "Create Individual Artboards");
+        w.orientation = "column";
+        w.alignChildren = ["fill", "top"];
+        w.spacing = 14;
+        w.margins = [22, 20, 22, 18];
 
         // Dropdowns get their font BEFORE their items, so the list is sized to its content
         function addDropdown(parent, items, selIdx) {
@@ -293,116 +328,127 @@
             dd.selection = selIdx;
             return dd;
         }
-        function panel(title) {
-            var p = w.add("panel", undefined, title);
-            p.alignChildren = ["left", "top"];
-            p.margins = [14, 22, 14, 14];
-            p.spacing = 8;
-            return p;
+        // One section: bold title on the left, controls on the right
+        var titles = [];
+        function section(title) {
+            var r = w.add("group");
+            r.orientation = "row";
+            r.alignChildren = ["left", "top"];
+            r.spacing = 16;
+            var t = r.add("statictext", undefined, title);
+            t.preferredSize.width = 100;
+            titles.push(t);
+            var body = r.add("group");
+            body.orientation = "column";
+            body.alignChildren = ["left", "center"];
+            body.spacing = 10;
+            return body;
+        }
+        function divider() {
+            var d = w.add("panel");
+            d.alignment = ["fill", "top"];
+            d.margins = 0;
+            d.preferredSize.height = 2;
+            d.minimumSize.height = 2;
+            d.maximumSize.height = 2;
+        }
+        function numField(parent, chars, tip) {
+            var e = parent.add("edittext", undefined, "");
+            e.characters = chars;
+            if (tip) e.helpTip = tip;
+            return e;
         }
 
-        var w = new Window("dialog", "Create Individual Artboards");
-        w.orientation = "column";
-        w.alignChildren = ["fill", "top"];
-        w.spacing = 12;
-        w.margins = 18;
+        // --- Size --------------------------------------------------
+        var sSize = section("Size");
+        var gModes = sSize.add("group");
+        gModes.spacing = 18;
+        var rLargest = gModes.add("radiobutton", undefined, "Largest");
+        var rFixed   = gModes.add("radiobutton", undefined, "Custom");
+        var rFit     = gModes.add("radiobutton", undefined, "Fit to artwork");
+        rLargest.helpTip = "Every artboard gets the size of the widest and tallest artwork";
+        rFixed.helpTip = "Every artboard gets the size you type in";
+        rFit.helpTip = "Each artboard hugs its own artwork";
+        rLargest.value = (S.sizeMode === "largest");
+        rFixed.value   = (S.sizeMode === "fixed");
+        rFit.value     = (S.sizeMode === "fit");
 
-        // --- Artboard size ----------------------------------------
-        var pSize = panel("Artboard size");
-        var rLargest = pSize.add("radiobutton", undefined, "Same size for all - based on the largest artwork");
-        var rFixed   = pSize.add("radiobutton", undefined, "Same size for all - custom size (artwork may overflow)");
-        var gFixed = pSize.add("group");
-        gFixed.margins = [26, 0, 0, 0];
-        gFixed.add("statictext", undefined, "Width:");
-        var eW = gFixed.add("edittext", undefined, "");
-        eW.characters = 7;
-        gFixed.add("statictext", undefined, "Height:");
-        var eH = gFixed.add("edittext", undefined, "");
-        eH.characters = 7;
-        unitLabels.push(gFixed.add("statictext", undefined, "mmmm"));
-        var rFit = pSize.add("radiobutton", undefined, "Fit each artboard to its artwork (sizes may vary)");
-
-        // These three aren't side by side in the panel, so they're kept exclusive by hand
-        var sizeRadios = [rLargest, rFixed, rFit];
-        function pickSize(r) {
-            for (var k = 0; k < sizeRadios.length; k++) sizeRadios[k].value = (sizeRadios[k] === r);
-        }
-        pickSize(S.sizeMode === "largest" ? rLargest : (S.sizeMode === "fixed" ? rFixed : rFit));
-
-        // --- Fit artwork (custom size only) -----------------------
-        var pFitArt = panel("Fit artwork onto artboards (custom size only)");
+        var gCustom = sSize.add("group");
+        gCustom.orientation = "column";
+        gCustom.alignChildren = ["left", "center"];
+        gCustom.spacing = 8;
+        var gWH = gCustom.add("group");
+        gWH.spacing = 6;
+        gWH.add("statictext", undefined, "W");
+        var eW = numField(gWH, 6, "Width");
+        gWH.add("statictext", undefined, "×  H");
+        var eH = numField(gWH, 6, "Height");
+        unitLabels.push(gWH.add("statictext", undefined, "mmmm"));
+        var gFitRow = gCustom.add("group");
+        gFitRow.spacing = 14;
         var fitIdx = 0;
         for (var fi = 0; fi < ENUMS.fitMode.length; fi++) if (ENUMS.fitMode[fi] === S.fitMode) fitIdx = fi;
-        var ddFit = addDropdown(pFitArt, FIT_LABELS, fitIdx);
-        var tStroke = addToggle(pFitArt, "Scale stroke widths too", "", S.scaleStrokes);
+        var ddFit = addDropdown(gFitRow, FIT_LABELS, fitIdx);
+        ddFit.helpTip = FIT_TIPS;
+        var tStroke = addToggle(gFitRow, "Scale strokes", "", S.scaleStrokes);
 
-        // --- Alignment --------------------------------------------
-        var pAlign = panel("Artwork position on the artboard");
-        pAlign.orientation = "row";
-        pAlign.alignChildren = ["left", "center"];
-        pAlign.spacing = 20;
-        var gGrid = pAlign.add("group");
-        gGrid.orientation = "column";
-        gGrid.spacing = 4;
-        var aRadios = [];
+        divider();
+
+        // --- Position ---------------------------------------------
+        var sPos = section("Position");
+        var gPos = sPos.add("group");
+        gPos.spacing = 14;
+        gPos.alignChildren = ["left", "center"];
         var lAlign;
-        for (var row = 0; row < 3; row++) {
-            var gr = gGrid.add("group");
-            gr.spacing = 10;
-            for (var col = 0; col < 3; col++) {
-                var rb = gr.add("radiobutton", undefined, "");
-                rb.idx = row * 3 + col;
-                rb.onClick = function () {
-                    for (var k = 0; k < aRadios.length; k++) aRadios[k].value = (aRadios[k] === this);
-                    S.align = this.idx;
-                    lAlign.text = ALIGN_NAMES[this.idx];
-                };
-                aRadios.push(rb);
-            }
-        }
-        lAlign = pAlign.add("statictext", undefined, "Middle right......");
+        var picker = addAlignPicker(gPos, S.align, function (v) {
+            S.align = v;
+            lAlign.text = ALIGN_NAMES[v];
+        });
+        drawn.push(picker);
+        lAlign = gPos.add("statictext", undefined, "Bottom right...");
         lAlign.text = ALIGN_NAMES[S.align];
-        for (var ar = 0; ar < aRadios.length; ar++) aRadios[ar].value = (ar === S.align);
 
-        // --- Padding (with units) ---------------------------------
-        var pPad = panel("Padding");
-        pPad.alignChildren = ["center", "top"];
-        var gU = pPad.add("group");
-        gU.alignment = ["left", "top"];
-        gU.add("statictext", undefined, "Units:");
-        var ulist = [];
-        for (var u = 0; u < UNITS.length; u++) ulist.push(UNITS[u].label);
-        var ddU = addDropdown(gU, ulist, unitIndex(S.unit));
+        divider();
 
-        // + shape: Top above, Left / link / Right in the middle, Bottom below
-        var gPlus = pPad.add("group");
+        // --- Padding (+ shape, link in the middle) -----------------
+        var sPad = section("Padding");
+        var gPadRow = sPad.add("group");
+        gPadRow.spacing = 24;
+        gPadRow.alignChildren = ["left", "center"];
+
+        var gPlus = gPadRow.add("group");
         gPlus.orientation = "column";
         gPlus.alignChildren = ["center", "center"];
         gPlus.spacing = 6;
-
-        var gTop = gPlus.add("group");
-        gTop.orientation = "column";
-        gTop.spacing = 2;
-        gTop.add("statictext", undefined, "Top");
-        var eT = gTop.add("edittext", undefined, ""); eT.characters = 6;
-
+        var eT = numField(gPlus, 5, "Top");
         var gMid = gPlus.add("group");
         gMid.alignChildren = ["center", "center"];
         gMid.spacing = 8;
-        gMid.add("statictext", undefined, "Left");
-        var eL = gMid.add("edittext", undefined, ""); eL.characters = 6;
-        var linked = S.padLinked;
-        var bLink = gMid.add("iconbutton", undefined, linkImage(linked), { style: "toolbutton" });
-        bLink.preferredSize = [40, 40];
-        bLink.helpTip = "Link / unlink all four sides";
-        var eR = gMid.add("edittext", undefined, ""); eR.characters = 6;
-        gMid.add("statictext", undefined, "Right");
+        var eL = numField(gMid, 5, "Left");
 
-        var gBot = gPlus.add("group");
-        gBot.orientation = "column";
-        gBot.spacing = 2;
-        var eB = gBot.add("edittext", undefined, ""); eB.characters = 6;
-        gBot.add("statictext", undefined, "Bottom");
+        // Link icon: drawn by the script itself, one click = one swap
+        var linked = S.padLinked;
+        var gLink = gMid.add("group");
+        gLink.preferredSize = gLink.minimumSize = gLink.maximumSize = [34, 34];
+        gLink.onDraw = function () {
+            try { drawIcon(this.graphics, linked ? ICONS.linked : ICONS.unlinked, 2, 2, 30, [0.88, 0.88, 0.88, 1]); } catch (e) {}
+        };
+        function showLink() {
+            gLink.helpTip = linked ? "Linked - click to unlink" : "Unlinked - click to link all four sides";
+            redraw(gLink);
+        }
+        var lastLink = 0;
+        gLink.addEventListener("mousedown", function () {
+            var now = new Date().getTime();
+            if (now - lastLink < 250) return;      // Windows can report one click twice
+            lastLink = now;
+            linked = !linked;
+            if (linked) { eR.text = eT.text; eB.text = eT.text; eL.text = eT.text; }
+            showLink();
+        });
+
+        var eR = numField(gMid, 5, "Right");
+        var eB = numField(gPlus, 5, "Bottom");
 
         var padEdits = [eT, eR, eB, eL];
         for (var pe = 0; pe < padEdits.length; pe++) {
@@ -413,35 +459,44 @@
                 }
             };
         }
-        bLink.onClick = function () {
-            linked = !linked;
-            bLink.image = linkImage(linked);
-            if (linked) { eR.text = eT.text; eB.text = eT.text; eL.text = eT.text; }
-        };
 
-        // --- Measuring --------------------------------------------
-        var pMeas = panel("Measuring");
-        var tVis = addToggle(pMeas, "Visible bounds", "(includes stroke widths)", S.visibleBounds);
+        var ulist = [];
+        for (var u = 0; u < UNITS.length; u++) ulist.push(UNITS[u].label);
+        var ddU = addDropdown(gPadRow, ulist, unitIndex(S.unit));
+        ddU.helpTip = "Units for padding, custom size and gap";
 
-        // --- Layout -----------------------------------------------
-        var pLay = panel("Grid layout");
-        var gCols = pLay.add("group");
-        gCols.add("statictext", undefined, "Columns:");
-        var eCols = gCols.add("edittext", undefined, String(S.cols));
-        eCols.characters = 4;
-        gCols.add("statictext", undefined, "(0 = automatic)");
-        var gGap = pLay.add("group");
-        gGap.add("statictext", undefined, "Gap between artboards:");
-        var eGap = gGap.add("edittext", undefined, "");
-        eGap.characters = 6;
-        unitLabels.push(gGap.add("statictext", undefined, "mmmm"));
-        var gEx = pLay.add("group");
-        gEx.add("statictext", undefined, "Existing artboards:");
-        var ddEx = addDropdown(gEx, ["Keep them - new ones go below", "Replace them"], S.existing === "replace" ? 1 : 0);
+        divider();
+
+        // --- Measure ----------------------------------------------
+        var sMeas = section("Measure");
+        var tVis = addToggle(sMeas, "Visible bounds", "includes stroke widths", S.visibleBounds);
+
+        divider();
+
+        // --- Grid -------------------------------------------------
+        var sGrid = section("Grid");
+        var gGrid1 = sGrid.add("group");
+        gGrid1.spacing = 6;
+        gGrid1.alignChildren = ["left", "center"];
+        gGrid1.add("statictext", undefined, "Columns");
+        var eCols = numField(gGrid1, 4, "Type a number, or leave it on Auto");
+        eCols.text = S.cols > 0 ? String(S.cols) : "Auto";
+        var sp = gGrid1.add("statictext", undefined, "");
+        sp.preferredSize.width = 14;
+        gGrid1.add("statictext", undefined, "Gap");
+        var eGap = numField(gGrid1, 5, "Space between artboards");
+        unitLabels.push(gGrid1.add("statictext", undefined, "mmmm"));
+        var gGrid2 = sGrid.add("group");
+        gGrid2.spacing = 6;
+        gGrid2.alignChildren = ["left", "center"];
+        gGrid2.add("statictext", undefined, "Existing artboards");
+        var ddEx = addDropdown(gGrid2, ["Keep", "Replace"], S.existing === "replace" ? 1 : 0);
+        ddEx.helpTip = "Keep: new artboards go below the current ones\nReplace: the current artboards are removed";
 
         // --- Buttons ----------------------------------------------
         var gBtn = w.add("group");
         gBtn.alignment = ["right", "top"];
+        gBtn.margins = [0, 6, 0, 0];
         gBtn.add("button", undefined, "Cancel", { name: "cancel" });
         gBtn.add("button", undefined, "Create", { name: "ok" });
 
@@ -477,25 +532,27 @@
         // --- Enable / disable dependent controls ------------------
         function refresh() {
             var fixed = rFixed.value;
-            gFixed.enabled = fixed;
-            pFitArt.enabled = fixed;
+            gCustom.enabled = fixed;
             tStroke.enabled = fixed && ddFit.selection.index !== 0;
-            pAlign.enabled = !rFit.value;
+            gPos.enabled = !rFit.value;
             for (var k = 0; k < allToggles.length; k++) redraw(allToggles[k]);
+            for (k = 0; k < drawn.length; k++) redraw(drawn[k]);
         }
-        rLargest.onClick = function () { pickSize(this); refresh(); };
-        rFixed.onClick = function () { pickSize(this); refresh(); };
-        rFit.onClick = function () { pickSize(this); refresh(); };
+        rLargest.onClick = refresh;
+        rFixed.onClick = refresh;
+        rFit.onClick = refresh;
         ddFit.onChange = refresh;
 
-        // --- Bigger, easier-to-read text (dropdowns already done) --
+        // --- Fonts: everything 15 pt, section titles bold ---------
         function setFonts(c) {
             if (bigFont && c.type !== "dropdownlist") { try { c.graphics.font = bigFont; } catch (e) {} }
             if (c.children) for (var k = 0; k < c.children.length; k++) setFonts(c.children[k]);
         }
         setFonts(w);
+        if (boldFont) for (var ti = 0; ti < titles.length; ti++) { try { titles[ti].graphics.font = boldFont; } catch (e) {} }
 
-        w.onShow = refresh;
+        w.onShow = function () { showLink(); refresh(); };
+        showLink();
         refresh();
 
         if (w.show() !== 1) return null;
@@ -506,6 +563,7 @@
         S.sizeMode = rLargest.value ? "largest" : (rFixed.value ? "fixed" : "fit");
         S.fitMode = ENUMS.fitMode[ddFit.selection.index];
         S.scaleStrokes = tStroke.getValue();
+        S.align = picker.value;
         S.padLinked = linked;
         S.visibleBounds = tVis.getValue();
         S.cols = Math.max(0, Math.round(readNum(eCols, 0)));
@@ -621,7 +679,7 @@
     // ---------------------------------------------------------------
     function main() {
         if (app.documents.length === 0) {
-            if (MODE === "options") alert("Open a document first.");
+            alert("Open a document first.");
             return;
         }
         var doc = app.activeDocument;
@@ -630,18 +688,15 @@
         // Typing live text -> don't touch anything; the .ahk types § instead
         if (isTextEditing(sel)) { setResult("TEXT"); return; }
 
-        var loaded = loadSettings();
-        var S = loaded.s;
-        if (MODE === "options" || !loaded.found) {
-            S = showDialog(S);
-            if (!S) return;
-            saveSettings(S);
-        }
-
         if (!sel || sel.length === 0) {
-            alert("Nothing is selected.\nSettings are saved - select some artwork and press Shift + 0.");
+            alert("Select some artwork first, then press Shift + 0.");
             return;
         }
+
+        // Always ask, starting from the last-used settings
+        var S = showDialog(loadSettings().s);
+        if (!S) return;
+        saveSettings(S);
 
         var items = collectItems(sel);
         if (items.length === 0) return;

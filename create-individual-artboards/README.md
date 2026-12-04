@@ -4,22 +4,21 @@ Gives every selected artwork its own artboard (a group counts as one). The artbo
 
 **CreateIndividualArtboards.ahk** runs it (AutoHotkey v2). Keep it next to **CreateIndividualArtboards.jsx**.
 
-| Keys | What it does |
-|---|---|
-| Shift + 0 | Quick run with the last-used settings (opens the options the very first time) |
-| Shift + Alt + 0 | Opens the options, saves them, then runs |
+Press **Shift + 0** to open the options panel. It always starts from your last-used settings, so pressing Enter (or Create) runs it straight away.
 
 While you're typing live text, Shift + 0 still types § as usual.
 
 ## Options
 
-- **Artboard size:** same size for all, based on the largest artwork (widest × tallest) · same custom size for all · fit each artboard to its artwork
-- **Fit artwork onto artboards** (custom size only): no fit · fit inside, keeping the aspect ratio · stretch · fill width · fill height, plus a "Scale stroke widths too" switch
-- **Position:** 9-point alignment (not used with "fit to artwork")
-- **Padding:** 4 sides in a + layout with a link / unlink button (0 = no padding), plus the units dropdown (mm, cm, m, in, pt, px, pica), which also applies to the custom size and the gap
-- **Measuring:** "Visible bounds" switch (includes stroke widths)
-- **Grid:** columns (0 = automatic), gap, keep or replace the existing artboards
+Hover over any option for a short explanation.
+
+- **Size:** Largest (every artboard as wide as the widest and as tall as the tallest artwork) · Custom (a size you type in, artwork may overflow) · Fit to artwork (each artboard hugs its own artwork)
+- **Custom size extras:** No fit · Fit inside (proportions kept) · Stretch · Fill width · Fill height, plus a "Scale strokes" switch
+- **Position:** click a dot in the 3 × 3 picker (not used with "Fit to artwork")
+- **Padding:** four sides in a + shape, with a link icon in the middle to set them together (0 = no padding). The units dropdown next to it also applies to the custom size and the gap
+- **Measure:** "Visible bounds" switch (includes stroke widths)
+- **Grid:** columns (Auto or a number), gap, and whether to keep or replace the existing artboards
 
 Clipping masks always count by their mask shape, never by the hidden content inside them.
 
-Settings are saved to `CreateIndividualArtboards_settings.txt` next to the script. If that folder can't be written to, they go to `%AppData%\CreateIndividualArtboards` instead.
+Settings are saved to `%AppData%\CreateIndividualArtboards\CreateIndividualArtboards_settings.txt`, so it works from a protected system folder too.
