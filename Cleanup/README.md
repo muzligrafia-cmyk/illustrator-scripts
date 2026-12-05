@@ -1,7 +1,20 @@
 # Cleanup
 Adobe Illustrator script to clean up vector data prior to laser cutting.
 
+## How to run
+- **Ctrl+F5**: runs the cleanup with the saved options.
+- **Ctrl+Alt+F5**: opens the options window (*Save*, or *Save and run*).
+
+Both hotkeys come from **Cleanup.ahk** (AutoHotkey v2), kept in the same folder as Cleanup.js. Running Cleanup.js from File > Scripts uses the saved options. Options are saved in `%AppData%\Cleanup\settings.txt`.
+
 # Changelog
+
+# v2.4:
+- Options window (Ctrl+Alt+F5) and Cleanup.ahk for the hotkeys.
+- New check: close anchor points. Neighbouring points on the same path that sit closer than the tolerance (default 0.99 mm, measured along the line, not straight across) get 0.1 mm dots and a dashed circle on the "duplicates" layer, grouped as "Close points 1", "Close points 2"... Marking only, nothing is moved or merged.
+- Tick boxes choose which paths get the close-point check: inner cut, outer cut, score, perforation, marking, engraving (black fill), any other colour. Default: cuts only.
+- Duplicates, partial overlaps and close points can each be switched on/off and have their own marker colour (yellow, orange, red, purple or a custom colour). Defaults: duplicates yellow, overlaps orange, close points red.
+- Marker colours are never exact laser colours (the red is 235,30,30, not the 255,0,0 score colour); picking an exact laser colour as a custom colour is refused.
 
 # v2.3:
 - Speck removal now only touches cuts (exact green 0,255,0 or pink 255,0,255 strokes, including global/CC library swatches).
