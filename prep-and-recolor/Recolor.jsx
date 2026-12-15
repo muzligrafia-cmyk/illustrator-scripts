@@ -1,4 +1,4 @@
-// Adobe Illustrator Script: Pink-Green Recolour (V2.1)
+// Adobe Illustrator Script: Pink-Green Recolour (V2.2)
 // Unconditional recolour. No colour detection. No menu commands.
 //
 //   Compound paths -> sub-paths extracted directly via DOM (no menu commands,
@@ -22,6 +22,11 @@
 // V2.1: Depth rule shared with Prep.js and Audit.js: compound pieces and
 //       loose paths are judged together, nested parts alternate pink/green,
 //       outer pieces with nothing inside are green.
+// V2.2: Speed-up. Very detailed outlines (thousands of tiny curve pieces)
+//       froze Illustrator, because every test point was compared with every
+//       piece of the outline. Each shape now sorts its pieces into horizontal
+//       strips, so a point only looks at the pieces at its own height.
+//       Same pink/green results as V2.1.
 
 function pinkGreenRecolour() {
     if (app.documents.length === 0) return;
@@ -267,18 +272,64 @@ function pinkGreenRecolour() {
                  minX: minX, maxX: maxX, minY: minY, maxY: maxY };
     }
 
-    function pointInPoly(x, y, poly) {
-        var inside = false, n = poly.length / 2;
-        for (var i = 0, j = n - 1; i < n; j = i++) {
+    // --- Speed-up (V2.2) ---------------------------------------------------
+    // A detailed outline can be thousands of tiny straight pieces. Testing a
+    // point used to mean looking at every single piece. Now each closed shape
+    // gets a "shelf": its height is cut into horizontal strips, and every
+    // strip lists only the pieces that reach into it (plus the edge
+    // tolerance). A point then only looks at the pieces in its own strip.
+    // The answers are exactly the same as before, just found much faster.
+    function getShelf(info) {
+        if (info.shelf) return info.shelf;
+        var poly = info.poly, n = poly.length / 2;
+        var y0 = info.minY - EDGE_TOL, y1 = info.maxY + EDGE_TOL;
+        var count = Math.ceil(n / 4);
+        if (count < 1) count = 1; if (count > 1000) count = 1000;
+        var h = (y1 - y0) / count;
+        if (!(h > 0)) { h = 1; count = 1; }
+        var strips = [];
+        for (var s = 0; s < count; s++) strips.push([]);
+        // Piece i runs from point i to point i+1; the last one closes back to point 0
+        for (var i = 0; i < n; i++) {
+            var k = (i + 1) % n;
+            var ya = poly[2 * i + 1], yb = poly[2 * k + 1];
+            var lo = (ya < yb ? ya : yb) - EDGE_TOL, hi = (ya > yb ? ya : yb) + EDGE_TOL;
+            var s0 = Math.floor((lo - y0) / h), s1 = Math.floor((hi - y0) / h);
+            if (s0 < 0) s0 = 0; if (s1 > count - 1) s1 = count - 1;
+            for (var t = s0; t <= s1; t++) strips[t].push(i);
+        }
+        info.shelf = { y0: y0, y1: y1, h: h, count: count, strips: strips };
+        return info.shelf;
+    }
+
+    function stripAt(shelf, y) {
+        if (y < shelf.y0 || y > shelf.y1) return null;
+        var s = Math.floor((y - shelf.y0) / shelf.h);
+        if (s < 0) s = 0; if (s > shelf.count - 1) s = shelf.count - 1;
+        return shelf.strips[s];
+    }
+
+    // Is the point inside the closed shape? (counts how many pieces a ray crosses)
+    function pointInPoly(x, y, info) {
+        var strip = stripAt(getShelf(info), y);
+        if (!strip) return false;
+        var poly = info.poly, n = poly.length / 2, inside = false;
+        for (var e = 0; e < strip.length; e++) {
+            var i = strip[e], j = (i + 1) % n;
             var xi = poly[2 * i], yi = poly[2 * i + 1], xj = poly[2 * j], yj = poly[2 * j + 1];
             if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
         }
         return inside;
     }
 
-    function nearEdge(x, y, poly) {
-        var n = poly.length / 2, tolSq = EDGE_TOL * EDGE_TOL;
-        for (var i = 0; i < n - 1; i++) {
+    // Is the point right on the outline (within EDGE_TOL)?
+    function nearEdge(x, y, info) {
+        var strip = stripAt(getShelf(info), y);
+        if (!strip) return false;
+        var poly = info.poly, n = poly.length / 2, tolSq = EDGE_TOL * EDGE_TOL;
+        for (var e = 0; e < strip.length; e++) {
+            var i = strip[e];
+            if (i >= n - 1) continue; // the closing piece was never part of this test
             var x1 = poly[2 * i], y1 = poly[2 * i + 1], x2 = poly[2 * i + 2], y2 = poly[2 * i + 3];
             var dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy, t = 0;
             if (len2 > 0) {
@@ -302,7 +353,7 @@ function pinkGreenRecolour() {
         var stride = Math.max(1, Math.floor(n / 200)); // Cap the work on very detailed shapes
         for (var i = 0; i < n; i += stride) {
             var x = p[2 * i], y = p[2 * i + 1];
-            if (!pointInPoly(x, y, b.poly) && !nearEdge(x, y, b.poly)) return false;
+            if (!pointInPoly(x, y, b) && !nearEdge(x, y, b)) return false;
         }
         return true;
     }
