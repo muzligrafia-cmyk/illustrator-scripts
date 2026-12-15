@@ -1,9 +1,14 @@
-// Adobe Illustrator Script: Refined Laser Janitor (V2.5)
+// Adobe Illustrator Script: Refined Laser Janitor (V2.6)
 //
 // Ctrl+F5       runs the cleanup with the saved options   (Cleanup.ahk)
 // Ctrl+Alt+F5   opens the options window                  (Cleanup.ahk)
 // File > Scripts runs the cleanup with the saved options.
 // Options are saved in  %AppData%\Cleanup\settings.txt
+//
+// V2.6: Useless points on straight lines are removed: a point with no curve
+//       handles that sits on the straight line between its neighbours
+//       (within 0.01 mm) adds nothing to the shape. On/off switch and
+//       "which paths" tick boxes in the options window (default: cuts).
 //
 // V2.5: Speed-up. Very detailed lines (thousands of tiny curve pieces) froze
 //       Illustrator, because every checkpoint was compared with every piece
@@ -50,6 +55,7 @@ var CURVE_STEP_MM      = 0.25;  // How finely curves are measured
 var SPECK_AREA         = 8.035; // sq-pt: below this a shape is a candidate speck
 var SPECK_DIAG_MM      = 2;     // mm: bounding box diagonal above this is never a speck
 var POINT_MERGE_TOL    = 0.001; // pt: anchors closer than this get merged
+var STRAIGHT_TOL_MM    = 0.01;  // mm: a point this close to the straight line between its neighbours is useless
 var MARK_LINE_WIDTH    = 1.5;   // pt: thickness of the overlap copy
 var MARK_PADDING_MM    = 2;     // mm: space between overlap and circle
 var MARK_MIN_RADIUS_MM = 3;     // mm: smallest circle drawn
@@ -92,6 +98,14 @@ var OPT_DEFAULTS = {
     close_mark:      0,
     close_engrave:   0,
     close_other:     0,
+    checkStraight:   1,
+    straight_inner:  1,
+    straight_outer:  1,
+    straight_score:  0,
+    straight_perf:   0,
+    straight_mark:   0,
+    straight_engrave: 0,
+    straight_other:  0,
     dupSel:          "yellow",
     dupCustom:       "128,128,128",
     overSel:         "orange",
@@ -178,6 +192,17 @@ function refinedJanitor(opt) {
             }
         } catch (e) {
             allPaths.splice(i, 1);
+        }
+    }
+
+    // --- STEP 2b: Useless points on straight lines (switchable) ---
+    var straightRemoved = 0;
+    if (opt.checkStraight) {
+        for (var sp = 0; sp < allPaths.length; sp++) {
+            try {
+                if (!opt["straight_" + pathKind(allPaths[sp])]) continue;
+                straightRemoved += removeStraightPoints(allPaths[sp]);
+            } catch (eS) { }
         }
     }
 
@@ -276,6 +301,7 @@ function refinedJanitor(opt) {
           "- Specks Removed: " + specksRemoved + "\n" +
           "- Tiny Non-Cut Items Kept: " + tinyNonCutKept + "\n" +
           "- Duplicate Points Removed: " + pointsCleaned + "\n" +
+          "- Useless Points on Straight Lines Removed: " + (opt.checkStraight ? straightRemoved : "-" + off) + "\n" +
           "- Duplicates Moved to '" + DUP_LAYER_NAME + "' Layer: " + (opt.checkDuplicates ? (dupItems.length - moveFailed) : "-" + off) + "\n" +
           "- Partial Overlaps Marked: " + (opt.checkOverlaps ? overlapMarkers : "-" + off) + "\n" +
           "- Close Anchor Points Marked: " + (opt.checkClose ? closeMarkers : "-" + off) +
@@ -620,21 +646,30 @@ function showOptions(opt) {
     tolBox.preferredSize.width = 70;
     gTol.add("statictext", undefined, "mm");
 
-    bClose.add("statictext", undefined, "Check these paths:");
-    var kindsGrid = bClose.add("group");
-    kindsGrid.orientation = "row";
-    kindsGrid.alignChildren = ["left", "top"];
-    kindsGrid.spacing = 24;
-    var colA = kindsGrid.add("group"); colA.orientation = "column"; colA.alignChildren = ["left", "top"]; colA.spacing = 4;
-    var colB = kindsGrid.add("group"); colB.orientation = "column"; colB.alignChildren = ["left", "top"]; colB.spacing = 4;
-    for (var i = 0; i < PATH_KINDS.length; i++) {
-        (function (kind, col) {
-            var cb = col.add("checkbox", undefined, kind.label);
-            cb.value = !!st["close_" + kind.key];
-            cb.onClick = function () { st["close_" + kind.key] = cb.value ? 1 : 0; };
-        })(PATH_KINDS[i], i < 4 ? colA : colB);
-    }
+    kindBoxes(bClose, "close_");
     colorRow(bClose, "close");
+
+    var bStraight = checkPanel("Useless points on straight lines", "checkStraight", "straight",
+                               "Points sitting on a straight line between their neighbours (within " + STRAIGHT_TOL_MM + " mm) get removed.");
+    kindBoxes(bStraight, "straight_");
+
+    // ---- "which paths" tick boxes, two columns; prefix is "close_" or "straight_" ----
+    function kindBoxes(parent, prefix) {
+        parent.add("statictext", undefined, "Check these paths:");
+        var grid = parent.add("group");
+        grid.orientation = "row";
+        grid.alignChildren = ["left", "top"];
+        grid.spacing = 24;
+        var colA = grid.add("group"); colA.orientation = "column"; colA.alignChildren = ["left", "top"]; colA.spacing = 4;
+        var colB = grid.add("group"); colB.orientation = "column"; colB.alignChildren = ["left", "top"]; colB.spacing = 4;
+        for (var i = 0; i < PATH_KINDS.length; i++) {
+            (function (kind, col) {
+                var cb = col.add("checkbox", undefined, kind.label);
+                cb.value = !!st[prefix + kind.key];
+                cb.onClick = function () { st[prefix + kind.key] = cb.value ? 1 : 0; };
+            })(PATH_KINDS[i], i < 4 ? colA : colB);
+        }
+    }
 
     // ---- marker colour tiles for one check ----
     function colorRow(parent, type) {
@@ -831,6 +866,86 @@ function cleanPoints(path) {
         }
     }
     return removed;
+}
+
+// ---- Useless points on straight lines ----
+// A point is useless when it has no curve handles, both lines touching it
+// are straight, and it sits on the straight line between the points kept
+// either side of it (within STRAIGHT_TOL), in order (no back-and-forth
+// spikes). Removing it doesn't change the shape. Runs of several useless
+// points in a row are checked together, so small errors can't add up.
+// Returns how many points were removed.
+function removeStraightPoints(path) {
+    var pts = path.pathPoints, n = pts.length, closed = path.closed;
+    if (n < 3) return 0;
+    var tol = STRAIGHT_TOL_MM * PT_PER_MM;
+
+    var A = [], L = [], R = [];
+    for (var i = 0; i < n; i++) {
+        A.push(pts[i].anchor); L.push(pts[i].leftDirection); R.push(pts[i].rightDirection);
+    }
+    function noHandle(a, h) { return dist(a, h) <= tol; }
+    // Is the line from point i to the next point j straight (no curve handles)?
+    function straightSeg(i, j) { return noHandle(A[i], R[i]) && noHandle(A[j], L[j]); }
+
+    // On the straight line from a to b, between them and in order?
+    function onChord(ia, ib, first, last) {
+        var ax = A[ia][0], ay = A[ia][1], dx = A[ib][0] - ax, dy = A[ib][1] - ay;
+        var len2 = dx * dx + dy * dy;
+        if (len2 <= 0) return false;
+        var lastT = 0, k = first;
+        while (true) {
+            var px = A[k][0] - ax, py = A[k][1] - ay;
+            var t = (px * dx + py * dy) / len2;
+            var off = Math.abs(px * dy - py * dx) / Math.sqrt(len2);
+            if (t <= lastT || t >= 1 || off > tol) return false;
+            lastT = t;
+            if (k === last) return true;
+            k = (k + 1) % n;
+        }
+    }
+
+    // Walk the points in order. "kept" is the last point we keep; a point is
+    // dropped if everything from just after "kept" up to it lies on the
+    // straight line from "kept" to the next point.
+    var start, count;
+    if (closed) {
+        // Start from a point that is clearly needed (a corner or a curve point)
+        start = -1;
+        for (var c = 0; c < n; c++) {
+            var pv = (c - 1 + n) % n, nx = (c + 1) % n;
+            if (!(noHandle(A[c], L[c]) && noHandle(A[c], R[c]) && straightSeg(pv, c) && straightSeg(c, nx) &&
+                  onChord(pv, nx, c, c))) { start = c; break; }
+        }
+        if (start < 0) return 0;  // every point looks removable: odd shape, leave it alone
+        count = n;                // visit every other point once, ending back at start
+    } else {
+        start = 0;
+        count = n - 1;            // end points of open lines are always kept
+    }
+
+    var drop = [], kept = start, runFirst = -1;
+    for (var step = 1; step < count; step++) {
+        var cur = (start + step) % n, nxt = (cur + 1) % n;
+        var ok = noHandle(A[cur], L[cur]) && noHandle(A[cur], R[cur]) &&
+                 straightSeg((cur - 1 + n) % n, cur) && straightSeg(cur, nxt);
+        if (ok) ok = onChord(kept, nxt, runFirst < 0 ? cur : runFirst, cur);
+        if (ok) {
+            if (runFirst < 0) runFirst = cur;
+            drop.push(cur);
+        } else {
+            kept = cur;
+            runFirst = -1;
+        }
+    }
+
+    // A closed shape needs at least 3 points
+    if (closed && n - drop.length < 3) return 0;
+    if (drop.length === 0) return 0;
+
+    drop.sort(function (a, b) { return b - a; }); // remove from the end so indexes stay valid
+    for (var d = 0; d < drop.length; d++) pts[drop[d]].remove();
+    return drop.length;
 }
 
 // ===================== Geometry =====================

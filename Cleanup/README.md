@@ -9,6 +9,12 @@ Both hotkeys come from **Cleanup.ahk** (AutoHotkey v2), kept in the same folder 
 
 # Changelog
 
+# v2.6:
+- New check: useless points on straight lines get removed. A point counts as useless when it has no curve handles, the lines on both sides of it are straight, and it sits on the straight line between its neighbours (within 0.01 mm), in order. Removing it doesn't change the shape. Several useless points in a row are checked together, so small errors can't add up.
+- End points of open lines and corners are always kept; a closed shape always keeps at least 3 points.
+- On/off switch (on by default) and its own "which paths" tick boxes in the options window (default: inner and outer cuts). The count shows in the end report.
+- The 0.01 mm tolerance is `STRAIGHT_TOL_MM` in the settings block at the top of Cleanup.js.
+
 # v2.5:
 - Speed-up of the duplicate and partial-overlap checks. Very detailed lines (lots of small curves = thousands of short pieces) froze Illustrator, because every checkpoint was compared with every piece of the other line. Each line now sorts its pieces into horizontal strips, so a checkpoint only looks at the pieces at its own height. Same results as v2.4, same tolerances.
 
