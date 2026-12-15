@@ -613,12 +613,14 @@ function nestExportInner() {
           "\nNext: double-click 2_RunNest, then run 3_ApplyNest.jsx.");
 
     // =========================================================================
-    // ONE CLICK: start the engine hidden, wait for it, then run step 3
+    // ONE CLICK: start the engine in the background, wait, then run step 3
+    // (Windows: batch files; Mac: 2_RunNest.command)
     // =========================================================================
     function runOneClick(dir) {
-        var desk = Folder.desktop.fsName;
-        var inFile = desk + "\\nest_input.json", outFile = desk + "\\nest_result.json";
-        var logFile = desk + "\\nest_log.txt", doneFile = desk + "\\nest_done.txt";
+        var isMac = File.fs === "Macintosh";
+        var desk = Folder.desktop.fsName, sep = isMac ? "/" : "\\";
+        var inFile = desk + sep + "nest_input.json", outFile = desk + sep + "nest_result.json";
+        var logFile = desk + sep + "nest_log.txt", doneFile = desk + sep + "nest_done.txt";
         var engine = new File(dir + "/nest.js"), apply = new File(dir + "/3_ApplyNest.jsx");
         if (!engine.exists || !apply.exists) {
             alert("One click needs nest.js and 3_ApplyNest.jsx in the same folder as NestForCuts_OneClick.jsx:\n" + dir); return;
@@ -627,27 +629,45 @@ function nestExportInner() {
         var old = [outFile, logFile, doneFile, outFile + ".part"];
         for (var k = 0; k < old.length; k++) { var of = new File(old[k]); if (of.exists) of.remove(); }
 
-        // Two tiny batch files: the first opens the second minimized and closes
-        // at once; the second runs Node, then leaves nest_done.txt on the
-        // Desktop (whether Node worked or not). Plain batch files, because
-        // Windows is phasing out VBScript.
-        var tmp = Folder.temp.fsName;
-        var runBat = new File(tmp + "/nest_oneclick_run.bat"), startBat = new File(tmp + "/nest_oneclick_start.bat");
-        function writeBat(fl, lines) {
-            fl.encoding = "UTF-8"; fl.lineFeed = "Windows";
-            if (!fl.open("w")) return false;
-            fl.write(lines.join("\r\n") + "\r\n"); fl.close(); return true;
+        var runBat = null, startBat = null;
+        if (isMac) {
+            // Mac: 2_RunNest.command does the work. The flag file tells it
+            // one-click is waiting, so it writes nest_log.txt and nest_done.txt.
+            var cmd = new File(dir + "/2_RunNest.command");
+            if (!cmd.exists) { alert("One click on a Mac needs 2_RunNest.command in the same folder:\n" + dir); return; }
+            var flag = new File(desk + "/nest_oneclick.flag");
+            flag.encoding = "UTF-8";
+            if (!flag.open("w")) { alert("Couldn't write to the Desktop:\n" + desk); return; }
+            flag.write("one-click"); flag.close();
+            if (!cmd.execute()) {
+                try { flag.remove(); } catch (e) {}
+                alert("Couldn't start 2_RunNest.command.\n\nDouble-click it once in Finder and allow it to open " +
+                      "(System Settings > Privacy & Security > Open Anyway), then try again.");
+                return;
+            }
+        } else {
+            // Windows: two tiny batch files. The first opens the second
+            // minimized and closes at once; the second runs Node, then leaves
+            // nest_done.txt on the Desktop (whether Node worked or not).
+            // Plain batch files, because Windows is phasing out VBScript.
+            var tmp = Folder.temp.fsName;
+            runBat = new File(tmp + "/nest_oneclick_run.bat"); startBat = new File(tmp + "/nest_oneclick_start.bat");
+            var writeBat = function (fl, lines) {
+                fl.encoding = "UTF-8"; fl.lineFeed = "Windows";
+                if (!fl.open("w")) return false;
+                fl.write(lines.join("\r\n") + "\r\n"); fl.close(); return true;
+            };
+            var okRun = writeBat(runBat, [
+                "@echo off",
+                "title Nest for Cuts - nesting",
+                'node "' + engine.fsName + '" "' + inFile + '" "' + outFile + '" > "' + logFile + '" 2>&1',
+                'echo done> "' + doneFile + '"',
+                "exit"
+            ]);
+            var okStart = writeBat(startBat, ["@echo off", 'start "" /min "' + runBat.fsName + '"', "exit"]);
+            if (!okRun || !okStart) { alert("Couldn't write the launcher in " + tmp); return; }
+            if (!startBat.execute()) { alert("Couldn't start the nesting engine (the launcher didn't run)."); return; }
         }
-        var okRun = writeBat(runBat, [
-            "@echo off",
-            "title Nest for Cuts - nesting",
-            'node "' + engine.fsName + '" "' + inFile + '" "' + outFile + '" > "' + logFile + '" 2>&1',
-            'echo done> "' + doneFile + '"',
-            "exit"
-        ]);
-        var okStart = writeBat(startBat, ["@echo off", 'start "" /min "' + runBat.fsName + '"', "exit"]);
-        if (!okRun || !okStart) { alert("Couldn't write the launcher in " + tmp); return; }
-        if (!startBat.execute()) { alert("Couldn't start the nesting engine (the launcher didn't run)."); return; }
 
         // wait, with a small progress window
         var LIMIT_S = CFG.TIME_LIMIT_S + 120, t0 = new Date().getTime(), done = new File(doneFile), win = null, txt = null;
@@ -682,12 +702,16 @@ function nestExportInner() {
             var log = "";
             var lf = new File(logFile);
             if (lf.exists) { lf.encoding = "UTF-8"; lf.open("r"); log = lf.read(); lf.close(); }
-            if (!done.exists) alert("The nesting engine didn't finish within " + LIMIT_S + " s.\nYou can still double-click 2_RunNest, then run 3_ApplyNest.jsx.");
+            if (isMac) { try { new File(desk + "/nest_oneclick.flag").remove(); } catch (e) {} }
+            if (!done.exists) alert("The nesting engine didn't finish within " + LIMIT_S + " s." +
+                (isMac ? "\nIf a window says 2_RunNest.command can't be opened, double-click it once in Finder and allow it." : "") +
+                "\nYou can still double-click 2_RunNest, then run 3_ApplyNest.jsx.");
             else if (/not recognized|not found|ENOENT/i.test(log)) alert("Node.js doesn't seem to be installed (or isn't on the PATH).\n\n" + log.substr(0, 400));
             else alert("The nesting engine stopped without a result:\n\n" + (log ? log.substr(0, 600) : "(no message)"));
             return;
         }
-        try { runBat.remove(); startBat.remove(); } catch (e) {}
+        try { if (runBat) runBat.remove(); if (startBat) startBat.remove(); } catch (e) {}
+        try { if (isMac) new File(doneFile).remove(); } catch (e) {}
         // step 3, run straight away (no second deferral needed: we are already deferred)
         $.global.__NEST_APPLY_NOW = true;
         try { $.evalFile(apply); } finally { closeWin(); }

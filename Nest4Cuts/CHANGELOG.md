@@ -2,6 +2,16 @@
 
 All notable changes to Nest For Cuts Two - Electric Boogaloo.
 
+## Unreleased (mac branch)
+
+### Added
+- **Mac support (untested on a real Mac yet).** `2_RunNest.command` is the
+  Mac version of `2_RunNest.bat`: double-click it for step 2. It finds Node
+  from the nodejs.org installer, Homebrew or nvm. One click works on a Mac
+  too: step 1 notices it's on a Mac, leaves a small marker file on the
+  Desktop and starts `2_RunNest.command`, which then writes the log and the
+  "done" note that one click waits for, like the Windows batch files do.
+
 ## 2026-12-01
 
 ### Changed

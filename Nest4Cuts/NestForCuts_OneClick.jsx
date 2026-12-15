@@ -8,7 +8,8 @@
 
  Keep this file in the same folder as 1_ExportForNest.jsx, nest.js,
  3_ApplyNest.jsx and swatches.cclibs. The separate steps still work on their
- own (1 -> double-click 2_RunNest.bat -> 3) if you ever need them.
+ own (1 -> double-click 2_RunNest.bat, or 2_RunNest.command on a Mac -> 3)
+ if you ever need them.
 ================================================================================
 */
 // #target illustrator

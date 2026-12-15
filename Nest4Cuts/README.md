@@ -17,12 +17,22 @@ Run `NestForCuts_OneClick.jsx` instead of the three separate steps:
 1. Select your artwork in Illustrator.
 2. Run `NestForCuts_OneClick.jsx` (File > Scripts > Other Script, or from an Action).
 3. Choose your settings in the panel and click **Export**.
-4. A small "Nesting... X s" window appears while the engine works in the background (a console window flashes once, then the engine runs minimized in the taskbar).
+4. A small "Nesting... X s" window appears while the engine works in the background. On Windows a console window flashes once, then the engine runs minimized in the taskbar. On a Mac a Terminal window opens and says when it's finished; you can close it then.
 5. Step 3 runs by itself and shows the usual final alert.
 
-Keep `NestForCuts_OneClick.jsx` in the same folder as `1_ExportForNest.jsx`, `nest.js`, `3_ApplyNest.jsx` and `swatches.cclibs`. Node.js must be installed (the same as for `2_RunNest.bat`). The three separate steps still work on their own.
+Keep `NestForCuts_OneClick.jsx` in the same folder as `1_ExportForNest.jsx`, `nest.js`, `3_ApplyNest.jsx` and `swatches.cclibs` (and, on a Mac, `2_RunNest.command`). Node.js must be installed (the same as for step 2). The three separate steps still work on their own.
 
-Windows only for now.
+## On a Mac
+
+Everything works the same, except step 2: double-click **`2_RunNest.command`** instead of `2_RunNest.bat`. One click uses it too, so keep it in the folder.
+
+First-time setup on each Mac:
+
+1. Install Node.js from [nodejs.org](https://nodejs.org) (the LTS version).
+2. Double-click `2_RunNest.command` once in Finder. macOS will say it can't be opened because it's from an unidentified developer. Click **Done**, open **System Settings > Privacy & Security**, scroll down and click **Open Anyway** next to `2_RunNest.command`. From then on it opens normally, also from one click.
+3. If it says you don't have permission to run it (this happens when the file was downloaded on its own instead of in a zip), open Terminal, type `chmod +x ` (with a space at the end), drag `2_RunNest.command` into the Terminal window, and press Enter.
+
+Tip: Terminal leaves its window open after the engine finishes. To have it close by itself, go to Terminal > Settings > Profiles > Shell and set "When the shell exits" to "Close if the shell exited cleanly".
 
 ## Fill existing sheets
 
