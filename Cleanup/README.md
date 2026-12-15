@@ -9,6 +9,9 @@ Both hotkeys come from **Cleanup.ahk** (AutoHotkey v2), kept in the same folder 
 
 # Changelog
 
+# v2.5:
+- Speed-up of the duplicate and partial-overlap checks. Very detailed lines (lots of small curves = thousands of short pieces) froze Illustrator, because every checkpoint was compared with every piece of the other line. Each line now sorts its pieces into horizontal strips, so a checkpoint only looks at the pieces at its own height. Same results as v2.4, same tolerances.
+
 # v2.4:
 - Options window (Ctrl+Alt+F5) and Cleanup.ahk for the hotkeys.
 - New check: close anchor points. Neighbouring points on the same path that sit closer than the tolerance (default 0.99 mm, measured along the line, not straight across) get 0.1 mm dots and a dashed circle on the "duplicates" layer, grouped as "Close points 1", "Close points 2"... Marking only, nothing is moved or merged.

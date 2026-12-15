@@ -1,9 +1,15 @@
-// Adobe Illustrator Script: Refined Laser Janitor (V2.4)
+// Adobe Illustrator Script: Refined Laser Janitor (V2.5)
 //
 // Ctrl+F5       runs the cleanup with the saved options   (Cleanup.ahk)
 // Ctrl+Alt+F5   opens the options window                  (Cleanup.ahk)
 // File > Scripts runs the cleanup with the saved options.
 // Options are saved in  %AppData%\Cleanup\settings.txt
+//
+// V2.5: Speed-up. Very detailed lines (thousands of tiny curve pieces) froze
+//       Illustrator, because every checkpoint was compared with every piece
+//       of the other line. Each line now sorts its pieces into horizontal
+//       strips, so a checkpoint only looks at the pieces at its own height.
+//       Same results as V2.4 (same method as Recolor.jsx V2.2).
 //
 // V2.4: Options window + close anchor points.
 //   - Close anchor points: neighbouring points on the same path that are
@@ -913,10 +919,41 @@ function segDistSq(px, py, x1, y1, x2, y2) {
     return cx * cx + cy * cy;
 }
 
+// Speed-up (V2.5): a detailed line can be thousands of tiny straight pieces.
+// Each line gets a "shelf": its height is cut into horizontal strips, and
+// every strip lists only the pieces that reach into it (plus the tolerance).
+// A point then only looks at the pieces in its own strip instead of all of
+// them. Exactly the same answers as before, found much faster.
+function getShelf(b) {
+    if (b.shelf) return b.shelf;
+    var p = b.poly, n = p.length / 2, pieces = n - 1;
+    var y0 = b.minY - TOL, y1 = b.maxY + TOL;
+    var count = Math.ceil(pieces / 4);
+    if (count < 1) count = 1; if (count > 1000) count = 1000;
+    var h = (y1 - y0) / count;
+    if (!(h > 0)) { h = 1; count = 1; }
+    var strips = [];
+    for (var s = 0; s < count; s++) strips.push([]);
+    for (var i = 0; i < pieces; i++) {
+        var ya = p[2 * i + 1], yb = p[2 * i + 3];
+        var lo = (ya < yb ? ya : yb) - TOL, hi = (ya > yb ? ya : yb) + TOL;
+        var s0 = Math.floor((lo - y0) / h), s1 = Math.floor((hi - y0) / h);
+        if (s0 < 0) s0 = 0; if (s1 > count - 1) s1 = count - 1;
+        for (var t = s0; t <= s1; t++) strips[t].push(i);
+    }
+    b.shelf = { y0: y0, h: h, count: count, strips: strips };
+    return b.shelf;
+}
+
 function nearPoly(px, py, b) {
     if (px < b.minX - TOL || px > b.maxX + TOL || py < b.minY - TOL || py > b.maxY + TOL) return false;
-    var p = b.poly, n = p.length / 2;
-    for (var i = 0; i < n - 1; i++) {
+    var sh = getShelf(b);
+    var si = Math.floor((py - sh.y0) / sh.h);
+    if (si < 0) si = 0; if (si > sh.count - 1) si = sh.count - 1;
+    var strip = sh.strips[si];
+    var p = b.poly;
+    for (var e = 0; e < strip.length; e++) {
+        var i = strip[e];
         var x1 = p[2 * i], y1 = p[2 * i + 1], x2 = p[2 * i + 2], y2 = p[2 * i + 3];
         if (px < (x1 < x2 ? x1 : x2) - TOL || px > (x1 > x2 ? x1 : x2) + TOL ||
             py < (y1 < y2 ? y1 : y2) - TOL || py > (y1 > y2 ? y1 : y2) + TOL) continue;

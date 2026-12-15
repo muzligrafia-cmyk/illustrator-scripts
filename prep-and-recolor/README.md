@@ -35,10 +35,10 @@ Things to know:
 - A shape that pokes out of the outer cut, even slightly, counts as inside nothing. With nothing inside it, it turns **green** — with no warning that it crosses the outer cut.
 - On very detailed shapes the test points are spread out (on straight edges only the corners are tested), so a tiny bump between two test points can go unnoticed.
 
-### Speed (Recolor.jsx V2.2)
+### Speed (Recolor.jsx V2.2, Prep.js V2.2)
 
 A very detailed outline (lots of small curves) turns into thousands of short straight pieces. Up to V2.1 every test point was compared with every one of those pieces, which froze Illustrator on such files (several million comparisons).
 
 From V2.2 each closed shape first sorts its pieces into thin horizontal strips. A test point only looks at the pieces in the strip at its own height. The answers are exactly the same as before; on the test file that froze Illustrator the work dropped from about 6.3 million comparisons to about 30,000.
 
-Prep.js (and Audit.js) still use the old, slow method; they get the same speed-up once Recolor has proven itself.
+Prep.js V2.2, Audit.js V3.7 and Cleanup.js V2.5 use the same strip method.
