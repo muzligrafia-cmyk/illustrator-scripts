@@ -16,6 +16,7 @@ The scripts work in Large Canvas documents too (files with an artboard over 5.77
 | [print-markings-for-laser-cutting](print-markings-for-laser-cutting) | Adds dots and a registration frame to printed pages |
 | [LED-layout-generator](LED-layout-generator) | Generates LED hole layouts (needs Node.js) |
 | [sumoisturize](sumoisturize) | Adds a grey-filled 1 mm inset copy of shapes |
+| [qr-code-generator](qr-code-generator) | Generates static QR codes (links, Wi-Fi, contacts…) for print or laser engraving |
 
 ## Editing and layout
 | Folder | What it does |
