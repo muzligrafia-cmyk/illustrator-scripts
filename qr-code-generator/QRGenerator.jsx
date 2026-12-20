@@ -1,20 +1,22 @@
 #target illustrator
 /*
-    QR Generator for Adobe Illustrator  -  v1.0
-    ------------------------------------------------
-    Generates static QR codes as clean vector artwork.
+    QR & Barcode Generator for Adobe Illustrator  -  v2.0
+    -------------------------------------------------------
+    Generates static QR codes and EAN-13 barcodes as clean vector artwork.
 
-    Content types: web link, text, phone, email, SMS, Wi-Fi,
-                   contact card (vCard), map location, calendar event
-    Styles:        square / rounded / dot modules, square / rounded / circle eyes,
-                   custom colours, background, logo space in the middle
-    Purposes:      Print (K100 black in CMYK docs) or Laser engraving
-                   (RGB 0,0,0 fill, no stroke, optional green cut outline)
-    Placement:     centre of the active artboard at a size in mm,
-                   or fitted into a selected placeholder object
+    QR codes:   web link, text, phone, email, SMS, Wi-Fi, contact card (vCard),
+                map location, calendar event; square / rounded / dot modules,
+                square / rounded / circle eyes, colours, background, logo space
+    Barcodes:   EAN-13 with automatic check digit, optional 2- or 5-digit add-on,
+                OCR-B digits (outlined), quiet-zone marker, bar width reduction,
+                magnification 80-200% or a width in mm,
+                several numbers at once laid out in a grid
+    Purposes:   Print (K100 black in CMYK docs) or Laser engraving
+                (RGB 0,0,0 fill, no stroke, optional green cut outline)
 
+    The preview updates as you type. The result lands in the middle of the
+    current view. Works in Large Canvas documents too.
     Everything is generated locally - no internet needed.
-    Works in Large Canvas documents too (sizes are stored at 1/10 there).
     Settings are remembered between runs (except Wi-Fi passwords) in
     %AppData%\QRGenerator\settings.txt
 */
@@ -437,6 +439,126 @@ var QR = (function () {
 })();
 // ===== QR CORE END =====
 
+// ===== EAN CORE START =====
+var EAN = (function () {
+    var L = ["0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011"];
+    var G = [], R = [], i, j, s, inv;
+    for (i = 0; i < 10; i++) {
+        inv = "";
+        for (j = 0; j < 7; j++) inv += L[i].charAt(j) === "0" ? "1" : "0";
+        R.push(inv);
+        s = "";
+        for (j = 6; j >= 0; j--) s += inv.charAt(j);
+        G.push(s);
+    }
+    var PARITY = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL"];
+    var ADD5 = ["GGLLL", "GLGLL", "GLLGL", "GLLLG", "LGGLL", "LLGGL", "LLLGG", "LGLGL", "LGLLG", "LLGLG"];
+    var ADD2 = ["LL", "LG", "GL", "GG"];
+
+    function check(d12) {
+        var sum = 0, k;
+        for (k = 0; k < 12; k++) sum += (+d12.charAt(k)) * (k % 2 === 0 ? 1 : 3);
+        return (10 - sum % 10) % 10;
+    }
+
+    // Cleans and checks one number. Returns { ok, code (13 digits), added (bool), check, msg }
+    function parse(str) {
+        var t = String(str).replace(/[\s\-\.]/g, "");
+        if (t === "") return { ok: false, empty: true, msg: "Type 12 digits (or 13 with the check digit)." };
+        if (!/^[0-9]+$/.test(t)) return { ok: false, msg: "Only digits, please." };
+        if (t.length < 12) return { ok: false, msg: "Too short: " + t.length + " digits, EAN-13 needs 12 (or 13)." };
+        if (t.length > 13) return { ok: false, msg: "Too long: " + t.length + " digits, EAN-13 needs 12 (or 13)." };
+        var c = check(t.substr(0, 12));
+        if (t.length === 12) return { ok: true, code: t + c, added: true, check: c };
+        if (+t.charAt(12) !== c) return { ok: false, check: c, msg: "Check digit should be " + c + ", not " + t.charAt(12) + "." };
+        return { ok: true, code: t, added: false, check: c };
+    }
+
+    function modules(code) {
+        var first = +code.charAt(0), out = "101", k;
+        for (k = 1; k <= 6; k++) out += (PARITY[first].charAt(k - 1) === "L" ? L : G)[+code.charAt(k)];
+        out += "01010";
+        for (k = 7; k <= 12; k++) out += R[+code.charAt(k)];
+        return out + "101";
+    }
+
+    function addonModules(digits) {
+        var pat, k, out = "1011";
+        if (digits.length === 2) {
+            pat = ADD2[parseInt(digits, 10) % 4];
+        } else {
+            var d = [];
+            for (k = 0; k < 5; k++) d.push(+digits.charAt(k));
+            pat = ADD5[(3 * (d[0] + d[2] + d[4]) + 9 * (d[1] + d[3])) % 10];
+        }
+        for (k = 0; k < digits.length; k++) {
+            if (k > 0) out += "01";
+            out += (pat.charAt(k) === "L" ? L : G)[+digits.charAt(k)];
+        }
+        return out;
+    }
+
+    // Layout in module units (X), y down from the top of the bars.
+    // opt: { barH (in X), digits (bool), marker (bool), addon ("" | 2 or 5 digits) }
+    function layout(code, opt) {
+        var bars = [], texts = [], m = modules(code), k, a;
+        var guard = { 0: 1, 1: 1, 2: 1, 45: 1, 46: 1, 47: 1, 48: 1, 49: 1, 92: 1, 93: 1, 94: 1 };
+        var x0 = 11, barH = opt.barH, digitH = 8.33, textRow = barH + 9;
+        for (k = 0; k < 95; ) {
+            if (m.charAt(k) === "1") {
+                a = k;
+                while (k < 95 && m.charAt(k) === "1" && (!!guard[k]) === (!!guard[a])) k++;
+                bars.push({ x: x0 + a, w: k - a, y0: 0, y1: guard[a] ? barH + 5 : barH });
+            } else k++;
+        }
+        if (opt.digits) {
+            texts.push({ ch: code.charAt(0), cx: 6.5, bottom: textRow, h: digitH });
+            for (k = 0; k < 6; k++) texts.push({ ch: code.charAt(k + 1), cx: x0 + 3 + k * 7 + 3.5, bottom: textRow, h: digitH });
+            for (k = 0; k < 6; k++) texts.push({ ch: code.charAt(k + 7), cx: x0 + 50 + k * 7 + 3.5, bottom: textRow, h: digitH });
+        }
+        var width = x0 + 95 + 7, height = opt.digits ? barH + 9.33 : barH + 5;
+        var markerX = x0 + 95 + 3.5, markerBottom = textRow;
+        if (opt.addon) {
+            var am = addonModules(opt.addon), ax = x0 + 95 + 9, top = opt.digits ? 9.33 : 0;
+            for (k = 0; k < am.length; ) {
+                if (am.charAt(k) === "1") {
+                    a = k;
+                    while (k < am.length && am.charAt(k) === "1") k++;
+                    bars.push({ x: ax + a, w: k - a, y0: top, y1: barH + 5 });
+                } else k++;
+            }
+            if (opt.digits) {
+                for (k = 0; k < opt.addon.length; k++) texts.push({ ch: opt.addon.charAt(k), cx: ax + 4 + k * 9 + 3.5, bottom: 8.6, h: digitH });
+            }
+            width = ax + am.length + 5;
+            markerX = ax + am.length + 2.5;
+            markerBottom = 8.6;
+        }
+        if (opt.digits && opt.marker) texts.push({ ch: ">", cx: markerX, bottom: markerBottom, h: digitH, marker: true });
+        return { bars: bars, texts: texts, width: width, height: height, code: code };
+    }
+
+    function prefixInfo(code) {
+        var p = +code.substr(0, 3);
+        var table = [
+            [0, 19, "USA / Canada"], [20, 29, "in-store number (not for retail)"], [30, 39, "USA (drugs)"], [40, 49, "in-store number (not for retail)"],
+            [50, 59, "coupons"], [60, 139, "USA / Canada"], [200, 299, "in-store number (not for retail)"], [300, 379, "GS1 France"],
+            [380, 380, "GS1 Bulgaria"], [383, 383, "GS1 Slovenia"], [385, 385, "GS1 Croatia"], [400, 440, "GS1 Germany"],
+            [450, 459, "GS1 Japan"], [490, 499, "GS1 Japan"], [500, 509, "GS1 UK"], [520, 521, "GS1 Greece"], [540, 549, "GS1 Belgium / Luxembourg"],
+            [560, 560, "GS1 Portugal"], [570, 579, "GS1 Denmark"], [590, 590, "GS1 Poland"], [594, 594, "GS1 Romania"], [599, 599, "GS1 Hungary"],
+            [640, 649, "GS1 Finland"], [690, 699, "GS1 China"], [700, 709, "GS1 Norway"], [730, 739, "GS1 Sweden"], [760, 769, "GS1 Switzerland"],
+            [800, 839, "GS1 Italy"], [840, 849, "GS1 Spain"], [858, 858, "GS1 Slovakia"], [859, 859, "GS1 Czechia"], [860, 860, "GS1 Serbia"],
+            [868, 869, "GS1 Türkiye"], [870, 879, "GS1 Netherlands"], [900, 919, "GS1 Austria"], [930, 939, "GS1 Australia"],
+            [977, 977, "magazines (ISSN)"], [978, 979, "books (ISBN)"]
+        ];
+        for (var t = 0; t < table.length; t++) if (p >= table[t][0] && p <= table[t][1]) return table[t][2];
+        return null;
+    }
+
+    return { check: check, parse: parse, modules: modules, addonModules: addonModules, layout: layout, prefixInfo: prefixInfo };
+})();
+// ===== EAN CORE END =====
+
 
 // =====================================================================
 //  Helpers
@@ -711,32 +833,22 @@ function saveSettings(o) {
 // =====================================================================
 //  Main
 // =====================================================================
-if (app.documents.length === 0) { alert("Open or create a document first, then run the QR Generator again."); return; }
+if (app.documents.length === 0) { alert("Open or create a document first, then run the QR & Barcode Generator again."); return; }
 var doc = app.activeDocument;
 var isCMYK = doc.documentColorSpace === DocumentColorSpace.CMYK;
 // Large Canvas documents store every size at 1/scaleFactor (10 there, 1 normally).
 var SF = 1;
 try { if (doc.scaleFactor > 0) SF = doc.scaleFactor; } catch (eSF) {}
 
-function getSelectionBounds() {
-    var sel = doc.selection;
-    if (!sel || !sel.length || typeof sel.length !== "number") return null;
-    var b = null, i, gb;
-    for (i = 0; i < sel.length; i++) {
-        try { gb = sel[i].geometricBounds; } catch (e) { continue; }
-        if (!b) b = [gb[0], gb[1], gb[2], gb[3]];
-        else { b[0] = Math.min(b[0], gb[0]); b[1] = Math.max(b[1], gb[1]); b[2] = Math.max(b[2], gb[2]); b[3] = Math.min(b[3], gb[3]); }
-    }
-    return b;
-}
+var X100 = 0.33;  // EAN-13 module width at 100%, mm
 
 var S = loadSettings();
 var FONT = ScriptUI.newFont("dialog", "REGULAR", 15);
 var FONT_B = ScriptUI.newFont("dialog", "BOLD", 16);
-var LABEL_W = 200, FIELD_W = 380, ROW_H = 32;
+var LABEL_W = 210, FIELD_W = 380, ROW_H = 32;
 var ctrls = {};   // key -> control (for saving and reading)
 
-var win = new Window("dialog", "QR Code Generator");
+var win = new Window("dialog", "QR & Barcode Generator");
 win.orientation = "row";
 win.alignChildren = ["fill", "top"];
 win.margins = 18;
@@ -745,6 +857,19 @@ win.spacing = 18;
 var leftCol = win.add("group");
 leftCol.orientation = "column";
 leftCol.alignChildren = ["fill", "top"];
+leftCol.spacing = 12;
+
+// ---------- QR / Barcode switch ----------
+var gMode = leftCol.add("group");
+gMode.orientation = "row";
+gMode.alignChildren = ["left", "center"];
+gMode.spacing = 18;
+gMode.add("statictext", undefined, "Make a");
+var rbModeQR = gMode.add("radiobutton", undefined, "QR code");
+var rbModeBar = gMode.add("radiobutton", undefined, "Barcode");
+rbModeBar.value = S.mode === "bar";
+rbModeQR.value = !rbModeBar.value;
+function isBar() { return rbModeBar.value; }
 
 var tabs = leftCol.add("tabbedpanel");
 tabs.alignChildren = ["fill", "top"];
@@ -770,23 +895,27 @@ function row(parent, label) {
     }
     return r;
 }
-function addEdit(parent, key, label, def, width, multi) {
-    var r = row(parent, label);
+function editIn(r, key, def, width, multi, height) {
     var e = multi ? r.add("edittext", undefined, "", { multiline: true, scrolling: true }) : r.add("edittext", undefined, "");
-    e.preferredSize = [width || FIELD_W, multi ? 96 : ROW_H];
+    e.preferredSize = [width || FIELD_W, multi ? (height || 96) : ROW_H];
     e.text = S[key] !== undefined ? S[key] : (def || "");
     ctrls[key] = e;
     return e;
 }
-function addDrop(parent, key, label, items, def) {
-    var r = row(parent, label);
+function addEdit(parent, key, label, def, width, multi, height) {
+    return editIn(row(parent, label), key, def, width, multi, height);
+}
+function dropIn(r, key, items, def, width) {
     var d = r.add("dropdownlist", undefined, items);
-    d.preferredSize = [FIELD_W, ROW_H];
+    d.preferredSize = [width || FIELD_W, ROW_H];
     var idx = S[key] !== undefined ? parseInt(S[key], 10) : (def || 0);
     if (isNaN(idx) || idx < 0 || idx >= items.length) idx = 0;
     d.selection = idx;
     ctrls[key] = d;
     return d;
+}
+function addDrop(parent, key, label, items, def, width) {
+    return dropIn(row(parent, label), key, items, def, width);
 }
 function addCheck(parent, key, label, def) {
     var r = row(parent, "");
@@ -795,28 +924,51 @@ function addCheck(parent, key, label, def) {
     ctrls[key] = c;
     return c;
 }
-function addHint(parent, text) {
-    var r = row(parent, "");
+function grey(st) {
+    try { st.graphics.foregroundColor = st.graphics.newPen(st.graphics.PenType.SOLID_COLOR, [0.45, 0.45, 0.45], 1); } catch (e) {}
+    return st;
+}
+function addHint(parent, text, noIndent) {
+    var r = noIndent ? parent.add("group") : row(parent, "");
     var h = r.add("statictext", undefined, text);
-    try { h.graphics.foregroundColor = h.graphics.newPen(h.graphics.PenType.SOLID_COLOR, [0.45, 0.45, 0.45], 1); } catch (e) {}
-    return h;
+    return grey(h);
+}
+function stack(parent) {
+    var g = parent.add("group");
+    g.orientation = "stack";
+    g.alignChildren = ["fill", "top"];
+    return g;
+}
+function column(parent) {
+    var g = parent.add("group");
+    g.orientation = "column";
+    g.alignChildren = ["fill", "top"];
+    g.spacing = 8;
+    return g;
+}
+function panelIn(parent, title) {
+    var p = parent.add("panel", undefined, title);
+    p.alignChildren = ["fill", "top"];
+    p.margins = [12, 18, 12, 12];
+    p.spacing = 8;
+    return p;
 }
 
-// ---------- Content tab ----------
+// =====================================================================
+//  Content tab
+// =====================================================================
+var contentStack = stack(tabContent);
+
+// ----- QR content -----
+var cQR = column(contentStack);
 var typeNames = [];
 for (var t = 0; t < TYPES.length; t++) typeNames.push(TYPES[t].name);
-var ddType = addDrop(tabContent, "type", "QR code type", typeNames, 0);
-tabContent.add("panel").preferredSize.height = 2;
-
-var typeStack = tabContent.add("group");
-typeStack.orientation = "stack";
-typeStack.alignChildren = ["fill", "top"];
+var ddType = addDrop(cQR, "type", "QR code type", typeNames, 0);
+cQR.add("panel").preferredSize.height = 2;
+var typeStack = stack(cQR);
 var typeGroups = [];
 for (t = 0; t < TYPES.length; t++) {
-    var tg = typeStack.add("group");
-    tg.orientation = "column";
-    tg.alignChildren = ["fill", "top"];
-    tg.spacing = 8;
+    var tg = column(typeStack);
     for (var f = 0; f < TYPES[t].fields.length; f++) {
         var fd = TYPES[t].fields[f];
         if (fd.kind === "drop") addDrop(tg, fd.key, fd.label, fd.items, 0);
@@ -828,24 +980,56 @@ for (t = 0; t < TYPES.length; t++) {
     typeGroups.push(tg);
 }
 
-// ---------- Style tab ----------
-var ddPurpose = addDrop(tabStyle, "purpose", "Made for", ["Print / screen", "Laser engraving"], 0);
-var ddShape = addDrop(tabStyle, "shape", "Module shape", ["Square", "Rounded square", "Dot"], 0);
-var etScale = addEdit(tabStyle, "scale", "Module size (%)", "100", 80);
-addHint(tabStyle, "100% = modules touch. Lower it for separated dots/squares.");
-var ddEye = addDrop(tabStyle, "eye", "Corner eyes", ["Square", "Rounded", "Circle"], 0);
-var etQuiet = addEdit(tabStyle, "quiet", "Quiet zone (modules)", "4", 80);
-var ddGap = addDrop(tabStyle, "gap", "Logo space in middle", ["None", "Small (15%)", "Medium (20%)", "Large (25%)"], 0);
-var ddEcc = addDrop(tabStyle, "ecc", "Error correction", ["Auto (best that fits)", "L - 7% damage", "M - 15% damage", "Q - 25% damage", "H - 30% damage"], 0);
+// ----- Barcode content -----
+var cBar = column(contentStack);
+addDrop(cBar, "barType", "Barcode type", ["EAN-13 (retail products)"], 0);
+addHint(cBar, "More types (EAN-8, UPC-A, ITF-14, Code 128...) can join this list later.");
+cBar.add("panel").preferredSize.height = 2;
+var cbBatch = addCheck(cBar, "barBatch", "Several numbers at once (one per line)", false);
+var barStack = stack(cBar);
 
-var purposeStack = tabStyle.add("group");
-purposeStack.orientation = "stack";
-purposeStack.alignChildren = ["fill", "top"];
+var gSingle = column(barStack);
+var rNum = row(gSingle, "Number (12 digits)");
+var etNum = editIn(rNum, "barNum", "", 200);
+var stCheck = rNum.add("statictext", undefined, "");
+stCheck.preferredSize.width = 170;
+addHint(gSingle, "Type 12 digits and the 13th is calculated. Type all 13 and it's checked instead.");
+var rAdd = row(gSingle, "Add-on");
+var ddAddon = dropIn(rAdd, "barAddonType", ["None", "2-digit", "5-digit"], 0, 130);
+var etAddon = editIn(rAdd, "barAddon", "", 100);
+addHint(gSingle, "2- or 5-digit add-on for magazines and books (issue number, price).");
 
-var pPrint = purposeStack.add("panel", undefined, "Colours");
-pPrint.alignChildren = ["fill", "top"];
-pPrint.margins = [12, 18, 12, 12];
-pPrint.spacing = 8;
+var gBatch = column(barStack);
+var rNums = row(gBatch, "Numbers");
+rNums.alignChildren = ["left", "top"];
+var etNums = editIn(rNums, "barNums", "", 230, true, 150);
+var stNumsCheck = rNums.add("statictext", undefined, "", { multiline: true });
+stNumsCheck.preferredSize = [150, 150];
+addHint(gBatch, "Paste straight from Excel. Empty lines and spaces are ignored.");
+var rGrid = row(gBatch, "Columns");
+editIn(rGrid, "barCols", "2", 70);
+rGrid.add("statictext", undefined, "   Gap");
+editIn(rGrid, "barGap", "5", 70);
+rGrid.add("statictext", undefined, "mm");
+addCheck(gBatch, "barNameEach", "Name each barcode after its number (Layers panel)", true);
+
+// =====================================================================
+//  Style tab
+// =====================================================================
+var styleStack = stack(tabStyle);
+
+// ----- QR style -----
+var sQR = column(styleStack);
+var ddPurpose = addDrop(sQR, "purpose", "Made for", ["Print / screen", "Laser engraving"], 0);
+addDrop(sQR, "shape", "Module shape", ["Square", "Rounded square", "Dot"], 0);
+addEdit(sQR, "scale", "Module size (%)", "100", 80);
+addHint(sQR, "100% = modules touch. Lower it for separated dots/squares.");
+addDrop(sQR, "eye", "Corner eyes", ["Square", "Rounded", "Circle"], 0);
+addEdit(sQR, "quiet", "Quiet zone (modules)", "4", 80);
+addDrop(sQR, "gap", "Logo space in middle", ["None", "Small (15%)", "Medium (20%)", "Large (25%)"], 0);
+addDrop(sQR, "ecc", "Error correction", ["Auto (best that fits)", "L - 7% damage", "M - 15% damage", "Q - 25% damage", "H - 30% damage"], 0);
+var purposeStack = stack(sQR);
+var pPrint = panelIn(purposeStack, "Colours");
 var ddCodeCol = addDrop(pPrint, "codeCol", "Code colour", [isCMYK ? "Black (K 100)" : "Black (0,0,0)", "Custom (hex)"], 0);
 var etCodeHex = addEdit(pPrint, "codeHex", "      Hex", "#1A1A1A", 130);
 var ddEyeCol = addDrop(pPrint, "eyeCol", "Eye colour", ["Same as code", "Custom (hex)"], 0);
@@ -853,32 +1037,73 @@ var etEyeHex = addEdit(pPrint, "eyeHex", "      Hex", "#E4002B", 130);
 var ddBg = addDrop(pPrint, "bg", "Background", ["None (transparent)", "White", "Custom (hex)"], 0);
 var etBgHex = addEdit(pPrint, "bgHex", "      Hex", "#FFF4D6", 130);
 addHint(pPrint, "Keep the code dark on a light background.");
-
-var pLaser = purposeStack.add("panel", undefined, "Laser");
-pLaser.alignChildren = ["fill", "top"];
-pLaser.margins = [12, 18, 12, 12];
-pLaser.spacing = 8;
+var pLaser = panelIn(purposeStack, "Laser");
 addHint(pLaser, "Code = engraving: RGB 0,0,0 fill, no stroke, one compound path.");
 var cbOutline = addCheck(pLaser, "outline", "Add a cut outline around the quiet zone (green)", false);
 var etRadius = addEdit(pLaser, "outlineRadius", "Outline corner radius (mm)", "0", 80);
 
-// ---------- Output tab ----------
-var gPlace = tabOut.add("group");
-gPlace.orientation = "column";
-gPlace.alignChildren = ["left", "top"];
-gPlace.spacing = 8;
-var rbArtboard = gPlace.add("radiobutton", undefined, "Centre of the active artboard");
-var rbFit = gPlace.add("radiobutton", undefined, "Fit into the selected object (placeholder)");
-rbFit.value = S.place === "fit";
-rbArtboard.value = !rbFit.value;
-var etSize = addEdit(tabOut, "size", "Code size (mm)", "30", 100);
-var cbDelete = addCheck(tabOut, "deletePh", "Delete the placeholder afterwards", true);
-addHint(tabOut, "Size = the code itself. The quiet zone is added around it.");
-var stSel = addHint(tabOut, "");
+// ----- Barcode style -----
+var sBar = column(styleStack);
+var ddBarPurpose = addDrop(sBar, "barPurpose", "Made for", ["Print / screen", "Laser engraving"], 0);
+var rBH = row(sBar, "Bar height (mm)");
+editIn(rBH, "barHeight", "22.85", 100);
+grey(rBH.add("statictext", undefined, "at 100% size (22.85 = standard)"));
+var ddDigits = addDrop(sBar, "barDigits", "Digits under the bars", ["OCR-B, outlined", "Arial, outlined", "No digits"], 0, 260);
+var stFontNote = addHint(sBar, "Outlined text never goes missing at the printer. Uses Arial if OCR-B isn't installed.");
+var cbMarker = addCheck(sBar, "barMarker", "Quiet-zone marker ( > ) on the right", true);
+var rBWR = row(sBar, "Bar width reduction (mm)");
+editIn(rBWR, "barBwr", "0", 100);
+grey(rBWR.add("statictext", undefined, "ink spread, ask the printer"));
+var barPurposeStack = stack(sBar);
+var pBarPrint = panelIn(barPurposeStack, "Colours");
+var ddBarCol = addDrop(pBarPrint, "barCol", "Bar colour", [isCMYK ? "Black (K 100)" : "Black (0,0,0)", "Custom (hex)"], 0, 260);
+var etBarHex = addEdit(pBarPrint, "barHex", "      Hex", "#1A1A1A", 130);
+var ddBarBg = addDrop(pBarPrint, "barBg", "Background", ["None (transparent)", "White", "Custom (hex)"], 0, 260);
+var etBarBgHex = addEdit(pBarPrint, "barBgHex", "      Hex", "#FFFFFF", 130);
+addHint(pBarPrint, "Barcodes need dark bars on a light background. Red or light bars won't scan.");
+var pBarLaser = panelIn(barPurposeStack, "Laser");
+addHint(pBarLaser, "Bars and digits = engraving: one RGB 0,0,0 compound path, no stroke.");
+var cbBarOutline = addCheck(pBarLaser, "barOutline", "Add a cut outline around the quiet zones (green)", false);
+var etBarRadius = addEdit(pBarLaser, "barOutlineRadius", "Outline corner radius (mm)", "0", 80);
+
+// =====================================================================
+//  Size & placement tab
+// =====================================================================
+var outStack = stack(tabOut);
+
+var oQR = column(outStack);
+addEdit(oQR, "size", "Code size (mm)", "30", 100);
+addHint(oQR, "Size = the code itself. The quiet zone is added around it.");
+
+var oBar = column(outStack);
+var rMag = oBar.add("group");
+rMag.spacing = 10;
+var rbMag = rMag.add("radiobutton", undefined, "Magnification");
+rbMag.preferredSize.width = LABEL_W - 10;
+editIn(rMag, "barMag", "100", 80);
+var stMagInfo = rMag.add("statictext", undefined, "%");
+stMagInfo.preferredSize.width = 240;
+var rWid = oBar.add("group");
+rWid.spacing = 10;
+var rbWidth = rWid.add("radiobutton", undefined, "Width");
+rbWidth.preferredSize.width = LABEL_W - 10;
+var etBarWidth = editIn(rWid, "barWidth", "37.29", 80);
+rWid.add("statictext", undefined, "mm (height follows)");
+rbWidth.value = S.barSizeBy === "width";
+rbMag.value = !rbWidth.value;
+addHint(oBar, "EAN-13 is allowed from 80% to 200%. Below 80% many shop scanners fail.", true);
+addHint(oBar, "Size includes the quiet zones (11 bars left, 7 right), as in the GS1 standard.", true);
+
+tabOut.add("panel").preferredSize.height = 2;
+var pPlace = panelIn(tabOut, "Placement");
+pPlace.add("statictext", undefined, "In the middle of your current view");
+grey(pPlace.add("statictext", undefined, "Scroll or zoom to the right spot first, then click Create."));
 
 tabs.selection = tabContent;
 
-// ---------- Right column: preview ----------
+// =====================================================================
+//  Right column: preview
+// =====================================================================
 var rightCol = win.add("group");
 rightCol.orientation = "column";
 rightCol.alignChildren = ["fill", "top"];
@@ -887,23 +1112,24 @@ rightCol.spacing = 12;
 var pPrev = rightCol.add("panel", undefined, "Preview");
 pPrev.margins = [12, 18, 12, 12];
 pPrev.alignChildren = ["center", "top"];
-var PREV = 260;
+var PREV = 270;
 var previewBox = pPrev.add("group");
 previewBox.preferredSize = [PREV, PREV];
 var stInfo = pPrev.add("statictext", undefined, "", { multiline: true });
-stInfo.preferredSize = [PREV + 20, 150];
+stInfo.preferredSize = [PREV + 20, 160];
+grey(pPrev.add("statictext", undefined, "Live: updates as you type"));
 
-var btnRefresh = rightCol.add("button", undefined, "Refresh preview");
-btnRefresh.preferredSize.height = 40;
 var gBtns = rightCol.add("group");
 gBtns.orientation = "row";
 gBtns.alignChildren = ["fill", "center"];
 var btnCancel = gBtns.add("button", undefined, "Cancel", { name: "cancel" });
-var btnOk = gBtns.add("button", undefined, "Create QR", { name: "ok" });
-btnCancel.preferredSize = [130, 44];
-btnOk.preferredSize = [150, 44];
+var btnOk = gBtns.add("button", undefined, "Create barcode", { name: "ok" });
+btnCancel.preferredSize = [120, 44];
+btnOk.preferredSize = [180, 44];
 
-// ---------- Reading the window ----------
+// =====================================================================
+//  Reading the window
+// =====================================================================
 function values() {
     var v = {}, k, c;
     for (k in ctrls) {
@@ -915,6 +1141,8 @@ function values() {
     }
     return v;
 }
+
+// ----- QR options -----
 function styleOptions(v) {
     var o = {};
     o.laser = v.purpose === 1;
@@ -934,9 +1162,7 @@ function styleOptions(v) {
     o.bgRGB = o.bg === 2 ? parseHex(v.bgHex) : (o.bg === 1 ? [255, 255, 255] : null);
     o.outline = o.laser && v.outline;
     o.radiusMm = Math.max(0, num(v.outlineRadius) || 0);
-    o.fit = rbFit.value;
     o.sizeMm = num(v.size);
-    o.deletePh = v.deletePh;
     return o;
 }
 function encodeWith(data, o) {
@@ -956,152 +1182,303 @@ function encodeWith(data, o) {
     }
 }
 
-var current = null; // { q, payload, opt, grid }
+// ----- Barcode options -----
+function barOptions(v) {
+    var o = {};
+    o.laser = v.barPurpose === 1;
+    o.barHmm = num(v.barHeight);
+    if (isNaN(o.barHmm) || o.barHmm <= 0) o.barHmm = 22.85;
+    o.digits = v.barDigits !== 2;
+    o.font = v.barDigits === 1 ? "arial" : "ocrb";
+    o.marker = v.barMarker;
+    o.bwrMm = Math.max(0, num(v.barBwr) || 0);
+    o.barRGB = (!o.laser && v.barCol === 1) ? parseHex(v.barHex) : null;
+    o.bg = o.laser ? 0 : v.barBg;
+    o.bgRGB = o.bg === 2 ? parseHex(v.barBgHex) : (o.bg === 1 ? [255, 255, 255] : null);
+    o.outline = o.laser && v.barOutline;
+    o.radiusMm = Math.max(0, num(v.barOutlineRadius) || 0);
+    o.batch = v.barBatch;
+    o.cols = Math.max(1, parseInt(v.barCols, 10) || 1);
+    o.gapMm = Math.max(0, num(v.barGap) || 0);
+    o.nameEach = v.barNameEach;
+    o.byWidth = rbWidth.value;
+    o.magPct = num(v.barMag);
+    o.widthMm = num(v.barWidth);
+    return o;
+}
+function layoutOpts(o, addon) {
+    return { barH: o.barHmm / X100, digits: o.digits, marker: o.marker, addon: addon || "" };
+}
 
-function codeSizePt(o) {
-    if (o.fit) {
-        var b = getSelectionBounds();
-        if (!b) return null;
-        return Math.min(b[2] - b[0], b[1] - b[3]) * SF;
+var current = null;   // QR:  { mode:"qr", q, payload, opt, grid }
+                      // Bar: { mode:"bar", items:[layout], opt, mag, errors }
+
+function fmt(v, d) {
+    var s = String(roundTo(v, d));
+    if (d > 0) {
+        if (s.indexOf(".") < 0) s += ".";
+        while (s.length - s.indexOf(".") - 1 < d) s += "0";
     }
-    if (isNaN(o.sizeMm) || o.sizeMm <= 0) return null;
-    return mm2pt(o.sizeMm);
+    return s;
+}
+function spaced(code) { return code.charAt(0) + " " + code.substr(1, 6) + " " + code.substr(7); }
+
+function refreshQR(msg) {
+    var v = values(), o = styleOptions(v);
+    var payload = buildPayload(v.type, v);
+    var q = encodeWith(payload.data, o);
+    current = { mode: "qr", q: q, payload: payload, opt: o, grid: makeDrawGrid(q, o) };
+    msg.push("Version " + q.version + "  (" + q.size + " x " + q.size + " modules)");
+    msg.push("Error correction " + q.ecl + "  -  " + q.dataBytes + " bytes, " + q.modeName);
+    if (!isNaN(o.sizeMm) && o.sizeMm > 0) {
+        var modMm = o.sizeMm / q.size;
+        msg.push("Code " + roundTo(o.sizeMm, 1) + " mm, module " + roundTo(modMm, 2) + " mm");
+        if (modMm < (o.laser ? 0.4 : 0.3)) msg.push("Warning: modules are very small - may not scan. Make it bigger or shorten the content.");
+    } else {
+        msg.push("Type a code size on the Size & placement tab.");
+    }
+    if (o.gapFrac > 0 && q.ecl !== "H") msg.push("Tip: logo space works best with error correction H.");
+    if (o.gapFrac > 0 || o.shape !== "square" || o.eye !== "square" || o.scale < 1) msg.push("Styled code: test-scan it with a phone before printing.");
+    if ((!o.laser && v.codeCol === 1 && !o.codeRGB) || (!o.laser && v.eyeCol === 1 && !o.eyeRGB) || (o.bg === 2 && !o.bgRGB)) msg.push("Check the hex colour - use e.g. #1A1A1A.");
+    if (o.laser && isCMYK) msg.push("Warning: this document is CMYK. Laser files must be RGB.");
+}
+
+function refreshBar(msg) {
+    var v = values(), o = barOptions(v), items = [], errors = [], i, p;
+    stCheck.text = "";
+    if (!o.batch) {
+        p = EAN.parse(v.barNum);
+        if (p.ok) stCheck.text = p.added ? "+ check digit " + p.check : "\u2713 check digit OK";
+        else if (p.check !== undefined) stCheck.text = "\u2717 should be " + p.check;
+        if (!p.ok) throw new Error(p.msg);
+        var addon = "";
+        if (v.barAddonType > 0) {
+            addon = String(v.barAddon).replace(/\s/g, "");
+            var need = v.barAddonType === 1 ? 2 : 5;
+            if (!new RegExp("^[0-9]{" + need + "}$").test(addon)) throw new Error("The add-on needs exactly " + need + " digits.");
+        }
+        items.push(EAN.layout(p.code, layoutOpts(o, addon)));
+    } else {
+        var lines = nl(v.barNums).split("\n"), res = [], n = 0;
+        for (i = 0; i < lines.length; i++) {
+            if (trim(lines[i]) === "") { res.push(""); continue; }
+            n++;
+            p = EAN.parse(lines[i]);
+            if (p.ok) {
+                res.push("\u2713 " + (p.added ? "+ " + p.check : "checked"));
+                items.push(EAN.layout(p.code, layoutOpts(o, "")));
+            } else {
+                res.push("\u2717 " + (p.check !== undefined ? "should end " + p.check : "not valid"));
+                errors.push("Line " + (i + 1) + ": " + p.msg);
+            }
+        }
+        stNumsCheck.text = res.join("\n");
+        if (n === 0) throw new Error("Paste or type the numbers, one per line.");
+    }
+    var w = items.length ? items[0].width : 113;
+    var mag = o.byWidth ? (o.widthMm / (w * X100)) : (o.magPct / 100);
+    if (isNaN(mag) || mag <= 0) throw new Error(o.byWidth ? "Type a width in mm." : "Type a magnification in %.");
+    current = { mode: "bar", items: items, opt: o, mag: mag, errors: errors };
+
+    var X = X100 * mag, it = items[0];
+    if (!o.batch && it) {
+        msg.push("EAN-13  -  " + spaced(it.code));
+        var pre = EAN.prefixInfo(it.code);
+        if (pre) msg.push("Prefix " + it.code.substr(0, 3) + " = " + pre);
+        msg.push(fmt(it.width * X, 2) + " x " + fmt(it.height * X, 2) + " mm at " + roundTo(mag * 100, 1) + "% (bar " + fmt(X, 3) + " mm)");
+        var pp = EAN.parse(v.barNum);
+        msg.push(pp.added ? "\u2713 Check digit " + pp.check + " added automatically" : "\u2713 Check digit OK");
+    } else if (o.batch) {
+        var rowsN = Math.ceil(items.length / o.cols), colsN = Math.min(o.cols, items.length);
+        msg.push(items.length + " barcode" + (items.length === 1 ? "" : "s") + (errors.length ? ", " + errors.length + " line(s) need fixing" : ", all valid"));
+        if (items.length) {
+            msg.push(colsN + " column" + (colsN === 1 ? "" : "s") + " x " + rowsN + " row" + (rowsN === 1 ? "" : "s") + ", " + roundTo(o.gapMm, 2) + " mm gap");
+            msg.push("Grid " + fmt(colsN * it.width * X + (colsN - 1) * o.gapMm, 2) + " x " + fmt(rowsN * it.height * X + (rowsN - 1) * o.gapMm, 2) + " mm at " + roundTo(mag * 100, 1) + "%");
+        }
+        for (i = 0; i < Math.min(2, errors.length); i++) msg.push(errors[i]);
+    }
+    stMagInfo.text = it ? "%  \u2192  " + fmt(it.width * X, 2) + " x " + fmt(it.height * X, 2) + " mm" : "%";
+    if (mag < 0.8 || mag > 2.0) msg.push("Warning: " + roundTo(mag * 100, 1) + "% is outside the allowed 80-200%.");
+    if (o.digits && o.font === "ocrb" && !findOCRB()) msg.push("OCR-B isn't installed - Arial will be used.");
+    if ((!o.laser && v.barCol === 1 && !o.barRGB) || (o.bg === 2 && !o.bgRGB)) msg.push("Check the hex colour - use e.g. #1A1A1A.");
+    if (o.laser && isCMYK) msg.push("Warning: this document is CMYK. Laser files must be RGB.");
 }
 
 function refresh() {
-    var v = values(), o = styleOptions(v), msg = [];
+    var msg = [];
     try {
-        var payload = buildPayload(v.type, v);
-        var q = encodeWith(payload.data, o);
-        current = { q: q, payload: payload, opt: o, grid: makeDrawGrid(q, o) };
-        msg.push("Version " + q.version + "  (" + q.size + " x " + q.size + " modules)");
-        msg.push("Error correction " + q.ecl + "  -  " + q.dataBytes + " bytes, " + q.modeName);
-        var sz = codeSizePt(o);
-        if (sz) {
-            var modMm = pt2mm(sz) / q.size;
-            msg.push("Code " + roundTo(pt2mm(sz), 1) + " mm, module " + roundTo(modMm, 2) + " mm");
-            if (modMm < (o.laser ? 0.4 : 0.3)) msg.push("Warning: modules are very small - may not scan. Make it bigger or shorten the content.");
-        } else if (o.fit) {
-            msg.push("Select a placeholder object before you click Create.");
-        }
-        if (o.gapFrac > 0 && q.ecl !== "H") msg.push("Tip: logo space works best with error correction H.");
-        if (o.gapFrac > 0 || o.shape !== "square" || o.eye !== "square" || o.scale < 1) msg.push("Styled code: test-scan it with a phone before printing.");
-        if ((!o.laser && v.codeCol === 1 && !o.codeRGB) || (!o.laser && v.eyeCol === 1 && !o.eyeRGB) || (o.bg === 2 && !o.bgRGB)) msg.push("Check the hex colour - use e.g. #1A1A1A.");
-        if (o.laser && isCMYK) msg.push("Warning: this document is CMYK. Laser files must be RGB.");
+        if (isBar()) refreshBar(msg); else refreshQR(msg);
     } catch (e) {
         current = null;
         msg.push(e.message);
     }
     stInfo.text = msg.join("\n");
-    var sb = getSelectionBounds();
-    stSel.text = sb ? "Selection: " + roundTo(pt2mm((sb[2] - sb[0]) * SF), 1) + " x " + roundTo(pt2mm((sb[1] - sb[3]) * SF), 1) + " mm" : "Nothing selected in the document.";
+    updateOkText();
     previewBox.hide();
     previewBox.show();
 }
 
-previewBox.onDraw = function () {
-    var g = this.graphics, W = this.size[0], H = this.size[1];
-    var c = current;
-    var bgc = (c && c.opt.bgRGB) ? [c.opt.bgRGB[0] / 255, c.opt.bgRGB[1] / 255, c.opt.bgRGB[2] / 255, 1] : [1, 1, 1, 1];
+function updateOkText() {
+    if (!isBar()) { btnOk.text = "Create QR"; return; }
+    if (current && current.mode === "bar" && current.opt.batch && current.items.length > 1) btnOk.text = "Create " + current.items.length + " barcodes";
+    else btnOk.text = "Create barcode";
+}
+
+// ----- preview drawing -----
+function rgbA(rgb, fallback) { return rgb ? [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, 1] : fallback; }
+
+function drawQRPreview(g, W, H, c) {
+    var bgc = rgbA(c.opt.bgRGB, [1, 1, 1, 1]);
+    g.newPath(); g.rectPath(0, 0, W, H); g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, bgc));
+    var n = c.q.size, qz = c.opt.quiet, cell = Math.min(W, H) / (n + 2 * qz);
+    var off = qz * cell, x, y, s = c.opt.scale, inset = cell * (1 - s) / 2;
+    var colA = rgbA(c.opt.codeRGB, [0, 0, 0, 1]);
+    var colE = c.opt.eyeRGB ? rgbA(c.opt.eyeRGB) : colA;
+    var al = activeAligns(c.q, c.grid);
     g.newPath();
-    g.rectPath(0, 0, W, H);
-    g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, bgc));
+    for (y = 0; y < n; y++) {
+        for (x = 0; x < n; x++) {
+            if (!c.grid[y][x] || inFinder(x, y, n)) continue;
+            if (inAligns(al, x, y)) { g.rectPath(off + x * cell, off + y * cell, cell + 0.6, cell + 0.6); continue; }
+            if (c.opt.shape === "dot") g.ellipsePath(off + x * cell + inset, off + y * cell + inset, cell * s, cell * s);
+            else g.rectPath(off + x * cell + inset, off + y * cell + inset, cell * s + (s === 1 ? 0.6 : 0), cell * s + (s === 1 ? 0.6 : 0));
+        }
+    }
+    g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, colA));
+    var fo = finderOrigins(n), i, fx, fy, k, sizes = [[0, 7, colE], [1, 5, bgc], [2, 3, colE]];
+    for (k = 0; k < 3; k++) {
+        g.newPath();
+        for (i = 0; i < 3; i++) {
+            fx = off + (fo[i][0] + sizes[k][0]) * cell; fy = off + (fo[i][1] + sizes[k][0]) * cell;
+            if (c.opt.eye === "circle") g.ellipsePath(fx, fy, sizes[k][1] * cell, sizes[k][1] * cell);
+            else g.rectPath(fx, fy, sizes[k][1] * cell, sizes[k][1] * cell);
+        }
+        g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, sizes[k][2]));
+    }
+}
+
+function drawOneBarcode(g, L, ox, oy, s, brush, pen, withText) {
+    var i, b;
+    g.newPath();
+    for (i = 0; i < L.bars.length; i++) {
+        b = L.bars[i];
+        g.rectPath(ox + b.x * s, oy + b.y0 * s, Math.max(0.6, b.w * s), (b.y1 - b.y0) * s);
+    }
+    g.fillPath(brush);
+    if (!withText || s < 1.1) return;
+    try { g.font = ScriptUI.newFont("Courier New", "REGULAR", Math.max(6, Math.round(8.33 * s / 0.72))); } catch (e) {}
+    for (i = 0; i < L.texts.length; i++) {
+        var tx = L.texts[i], sz = g.measureString(tx.ch);
+        g.drawString(tx.ch, pen, ox + tx.cx * s - sz[0] / 2, oy + tx.bottom * s - sz[1] * 0.92);
+    }
+}
+
+function drawBarPreview(g, W, H, c) {
+    var bgc = rgbA(c.opt.bgRGB, [1, 1, 1, 1]);
+    g.newPath(); g.rectPath(0, 0, W, H); g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, bgc));
+    if (!c.items.length) return;
+    var col = rgbA(c.opt.barRGB, [0, 0, 0, 1]);
+    var brush = g.newBrush(g.BrushType.SOLID_COLOR, col), pen = g.newPen(g.PenType.SOLID_COLOR, col, 1);
+    var L0 = c.items[0], pad = 10;
+    if (!c.opt.batch) {
+        var s = Math.min((W - 2 * pad) / L0.width, (H - 2 * pad) / L0.height);
+        drawOneBarcode(g, L0, (W - L0.width * s) / 2, (H - L0.height * s) / 2, s, brush, pen, true);
+        return;
+    }
+    var shown = Math.min(c.items.length, 24);
+    var cols = Math.min(c.opt.cols, shown), rows = Math.ceil(shown / cols);
+    var gapX = c.opt.gapMm / (X100 * c.mag);
+    var gw = cols * L0.width + (cols - 1) * gapX, gh = rows * L0.height + (rows - 1) * gapX;
+    var s2 = Math.min((W - 2 * pad) / gw, (H - 2 * pad) / gh);
+    var ox = (W - gw * s2) / 2, oy = (H - gh * s2) / 2, i;
+    for (i = 0; i < shown; i++) {
+        var cI = i % cols, rI = Math.floor(i / cols);
+        drawOneBarcode(g, c.items[i], ox + cI * (L0.width + gapX) * s2, oy + rI * (L0.height + gapX) * s2, s2, brush, pen, true);
+    }
+}
+
+previewBox.onDraw = function () {
+    var g = this.graphics, W = this.size[0], H = this.size[1], c = current;
     if (!c) {
+        g.newPath(); g.rectPath(0, 0, W, H); g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [1, 1, 1, 1]));
         g.newPath();
         g.moveTo(W * 0.3, H * 0.3); g.lineTo(W * 0.7, H * 0.7);
         g.moveTo(W * 0.7, H * 0.3); g.lineTo(W * 0.3, H * 0.7);
         g.strokePath(g.newPen(g.PenType.SOLID_COLOR, [0.8, 0.8, 0.8, 1], 3));
         return;
     }
-    var n = c.q.size, qz = c.opt.quiet, cell = Math.min(W, H) / (n + 2 * qz);
-    var off = qz * cell, x, y, s = c.opt.scale, inset = cell * (1 - s) / 2;
-    var colA = c.opt.codeRGB ? [c.opt.codeRGB[0] / 255, c.opt.codeRGB[1] / 255, c.opt.codeRGB[2] / 255, 1] : [0, 0, 0, 1];
-    var colE = c.opt.eyeRGB ? [c.opt.eyeRGB[0] / 255, c.opt.eyeRGB[1] / 255, c.opt.eyeRGB[2] / 255, 1] : colA;
-    var al = activeAligns(c.q, c.grid);
-    g.newPath();
-    for (y = 0; y < n; y++) {
-        for (x = 0; x < n; x++) {
-            if (!c.grid[y][x] || inFinder(x, y, n)) continue;
-            if (inAligns(al, x, y)) {
-                g.rectPath(off + x * cell, off + y * cell, cell + 0.6, cell + 0.6);
-                continue;
-            }
-            if (c.opt.shape === "dot") g.ellipsePath(off + x * cell + inset, off + y * cell + inset, cell * s, cell * s);
-            else g.rectPath(off + x * cell + inset, off + y * cell + inset, cell * s + (s === 1 ? 0.6 : 0), cell * s + (s === 1 ? 0.6 : 0));
-        }
-    }
-    g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, colA));
-    var fo = finderOrigins(n), i, fx, fy;
-    g.newPath();
-    for (i = 0; i < 3; i++) {
-        fx = off + fo[i][0] * cell; fy = off + fo[i][1] * cell;
-        if (c.opt.eye === "circle") {
-            g.ellipsePath(fx, fy, 7 * cell, 7 * cell);
-        } else {
-            g.rectPath(fx, fy, 7 * cell, 7 * cell);
-        }
-    }
-    g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, colE));
-    g.newPath();
-    for (i = 0; i < 3; i++) {
-        fx = off + fo[i][0] * cell; fy = off + fo[i][1] * cell;
-        if (c.opt.eye === "circle") g.ellipsePath(fx + cell, fy + cell, 5 * cell, 5 * cell);
-        else g.rectPath(fx + cell, fy + cell, 5 * cell, 5 * cell);
-    }
-    g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, bgc));
-    g.newPath();
-    for (i = 0; i < 3; i++) {
-        fx = off + fo[i][0] * cell; fy = off + fo[i][1] * cell;
-        if (c.opt.eye === "circle") g.ellipsePath(fx + 2 * cell, fy + 2 * cell, 3 * cell, 3 * cell);
-        else g.rectPath(fx + 2 * cell, fy + 2 * cell, 3 * cell, 3 * cell);
-    }
-    g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, colE));
+    if (c.mode === "qr") drawQRPreview(g, W, H, c);
+    else drawBarPreview(g, W, H, c);
 };
 
+// ----- showing the right parts -----
 function updateUI() {
-    var i, ti2 = ddType.selection ? ddType.selection.index : 0;
-    for (i = 0; i < typeGroups.length; i++) typeGroups[i].visible = (i === ti2);
+    var bar = isBar(), i;
+    cQR.visible = !bar; cBar.visible = bar;
+    sQR.visible = !bar; sBar.visible = bar;
+    oQR.visible = !bar; oBar.visible = bar;
+    var tIdx = ddType.selection ? ddType.selection.index : 0;
+    for (i = 0; i < typeGroups.length; i++) typeGroups[i].visible = (i === tIdx);
     var laser = ddPurpose.selection.index === 1;
-    pPrint.visible = !laser;
-    pLaser.visible = laser;
+    pPrint.visible = !laser; pLaser.visible = laser;
     etCodeHex.enabled = ddCodeCol.selection.index === 1;
     etEyeHex.enabled = ddEyeCol.selection.index === 1;
     etBgHex.enabled = ddBg.selection.index === 2;
     etRadius.enabled = cbOutline.value;
-    etSize.enabled = rbArtboard.value;
-    cbDelete.enabled = rbFit.value;
+    gSingle.visible = !cbBatch.value; gBatch.visible = cbBatch.value;
+    etAddon.enabled = ddAddon.selection.index > 0;
+    var bl = ddBarPurpose.selection.index === 1;
+    pBarPrint.visible = !bl; pBarLaser.visible = bl;
+    etBarHex.enabled = ddBarCol.selection.index === 1;
+    etBarBgHex.enabled = ddBarBg.selection.index === 2;
+    etBarRadius.enabled = cbBarOutline.value;
+    cbMarker.enabled = ddDigits.selection.index !== 2;
+    ctrls.barMag.enabled = rbMag.value;
+    etBarWidth.enabled = rbWidth.value;
 }
 
 (function wire() {
     var k, c;
+    function both() { updateUI(); refresh(); }
     for (k in ctrls) {
         if (!ctrls.hasOwnProperty(k)) continue;
         c = ctrls[k];
-        if (c.type === "edittext") c.onChange = refresh;
-        else c.onChange = c.onClick = function () { updateUI(); refresh(); };
+        if (c.type === "edittext") { c.onChanging = refresh; c.onChange = refresh; }
+        else c.onChange = c.onClick = both;
     }
-    rbArtboard.onClick = rbFit.onClick = function () { updateUI(); refresh(); };
-    btnRefresh.onClick = refresh;
+    rbModeQR.onClick = rbModeBar.onClick = both;
+    rbMag.onClick = function () { rbMag.value = true; rbWidth.value = false; both(); };
+    rbWidth.onClick = function () { rbWidth.value = true; rbMag.value = false; both(); };
 })();
 
 btnOk.onClick = function () {
     refresh();
     if (!current) { alert(stInfo.text); return; }
-    var o = current.opt;
-    if (o.fit && !getSelectionBounds()) { alert("Select a placeholder object in the document first.\n(Close this window, select it, then run the script again.)"); return; }
-    if (!o.fit && (isNaN(o.sizeMm) || o.sizeMm <= 0)) { alert("Type a code size in mm."); return; }
     var v = values();
-    if (!o.laser && ((v.codeCol === 1 && !o.codeRGB) || (v.eyeCol === 1 && !o.eyeRGB) || (o.bg === 2 && !o.bgRGB))) { alert("One of the hex colours isn't valid. Use e.g. #1A1A1A."); return; }
-    if (o.laser && isCMYK && !confirm("This document is CMYK, but laser files must be RGB.\nCreate the QR code anyway?")) return;
+    if (current.mode === "qr") {
+        var o = current.opt;
+        if (isNaN(o.sizeMm) || o.sizeMm <= 0) { alert("Type a code size in mm on the Size & placement tab."); return; }
+        if (!o.laser && ((v.codeCol === 1 && !o.codeRGB) || (v.eyeCol === 1 && !o.eyeRGB) || (o.bg === 2 && !o.bgRGB))) { alert("One of the hex colours isn't valid. Use e.g. #1A1A1A."); return; }
+        if (o.laser && isCMYK && !confirm("This document is CMYK, but laser files must be RGB.\nCreate the QR code anyway?")) return;
+    } else {
+        var b = current.opt;
+        if (current.errors.length) {
+            alert("Some numbers need fixing first:\n\n" + current.errors.slice(0, 10).join("\n") + (current.errors.length > 10 ? "\n..." : ""));
+            return;
+        }
+        if (!current.items.length) { alert("There's no number to make a barcode from."); return; }
+        if (!b.laser && ((v.barCol === 1 && !b.barRGB) || (b.bg === 2 && !b.bgRGB))) { alert("One of the hex colours isn't valid. Use e.g. #1A1A1A."); return; }
+        if (b.laser && isCMYK && !confirm("This document is CMYK, but laser files must be RGB.\nCreate the barcode anyway?")) return;
+    }
     win.close(1);
 };
 
-// load fonts and show
+// fonts and show
 (function setFonts(c) {
     try { c.graphics.font = FONT; } catch (e) {}
     if (c.children) for (var i = 0; i < c.children.length; i++) setFonts(c.children[i]);
 })(win);
-try { btnOk.graphics.font = FONT_B; } catch (e) {}
+try { btnOk.graphics.font = FONT_B; rbModeQR.graphics.font = FONT_B; rbModeBar.graphics.font = FONT_B; } catch (e) {}
 
 updateUI();
 win.onShow = function () { refresh(); };
@@ -1118,20 +1495,22 @@ var result = win.show();
         else if (c.type === "checkbox") o[k] = c.value ? "1" : "0";
         else if (c.type === "dropdownlist") o[k] = c.selection ? c.selection.index : 0;
     }
-    o.place = rbFit.value ? "fit" : "artboard";
+    o.mode = isBar() ? "bar" : "qr";
+    o.barSizeBy = rbWidth.value ? "width" : "mag";
     saveSettings(o);
 })();
 
 if (result !== 1 || !current) return;
 
 // =====================================================================
-//  Drawing in Illustrator
+//  Drawing in Illustrator (shared helpers)
 // =====================================================================
-var q = current.q, opt = current.opt, grid = current.grid, n = q.size;
+var layer = doc.activeLayer;
+if (layer.locked || !layer.visible) { alert("The active layer is locked or hidden - unlock/show it and try again."); return; }
 
-function makeColor(rgb, kBlack) {
+function makeColor(rgb, kBlack, laser) {
     if (kBlack) {
-        if (isCMYK && !opt.laser) { var k = new CMYKColor(); k.cyan = 0; k.magenta = 0; k.yellow = 0; k.black = 100; return k; }
+        if (isCMYK && !laser) { var k = new CMYKColor(); k.cyan = 0; k.magenta = 0; k.yellow = 0; k.black = 100; return k; }
         var b = new RGBColor(); b.red = 0; b.green = 0; b.blue = 0; return b;
     }
     if (isCMYK) {
@@ -1147,34 +1526,23 @@ function makeColor(rgb, kBlack) {
     var rc = new RGBColor(); rc.red = rgb[0]; rc.green = rgb[1]; rc.blue = rgb[2];
     return rc;
 }
+function greenRGB() { var g = new RGBColor(); g.red = 0; g.green = 255; g.blue = 0; return g; }
 
-var layer = doc.activeLayer;
-if (layer.locked || !layer.visible) { alert("The active layer is locked or hidden - unlock/show it and try again."); return; }
-
-// size & position
-var placeholders = [];
-var codePt, cx, cy;
-if (opt.fit) {
-    var sb = getSelectionBounds();
-    codePt = Math.min(sb[2] - sb[0], sb[1] - sb[3]);
-    cx = (sb[0] + sb[2]) / 2; cy = (sb[1] + sb[3]) / 2;
-    for (var si = 0; si < doc.selection.length; si++) placeholders.push(doc.selection[si]);
-} else {
-    var ab = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
-    codePt = mm2pt(opt.sizeMm) / SF;
-    cx = (ab[0] + ab[2]) / 2; cy = (ab[1] + ab[3]) / 2;
+// centre of what's on screen right now (document coordinates)
+var viewCentre;
+try { viewCentre = doc.activeView.centerPoint; } catch (eV) { viewCentre = null; }
+if (!viewCentre) {
+    var abr = doc.artboards[doc.artboards.getActiveArtboardIndex()].artboardRect;
+    viewCentre = [(abr[0] + abr[2]) / 2, (abr[1] + abr[3]) / 2];
 }
-var m = codePt / n;
-var ox = cx - codePt / 2, oy = cy + codePt / 2;   // top-left of the code (doc coords, y up)
-function P(gx, gy) { return [ox + gx * m, oy - gy * m]; }
 
-// path builders -------------------------------------------------------
 function addPoly(parent, pts) {
     var p = parent.pathItems.add();
     p.setEntirePath(pts);
     p.closed = true;
     return p;
 }
+function addRect(parent, L, T, w, h) { return addPoly(parent, [[L, T], [L + w, T], [L + w, T - h], [L, T - h]]); }
 function addBez(parent, anchors, reverse) {
     var i, a, p = parent.pathItems.add(), list = [];
     for (i = 0; i < anchors.length; i++) list.push(anchors[i]);
@@ -1194,7 +1562,6 @@ function addBez(parent, anchors, reverse) {
     return p;
 }
 var KAPPA = 0.5522847498;
-// shape in doc coords: L = left, T = top, w, h, r = corner radius
 function addRoundRect(parent, L, T, w, h, r, reverse) {
     r = Math.max(0, Math.min(r, w / 2, h / 2));
     var R = L + w, B = T - h;
@@ -1216,13 +1583,13 @@ function addRoundRect(parent, L, T, w, h, r, reverse) {
         [L, T - r, L, T - r, L, T - r + k]
     ], reverse);
 }
-function addCircle(parent, X, Y, rad, reverse) {
+function addCircle(parent, Xc, Yc, rad, reverse) {
     var k = rad * KAPPA;
     return addBez(parent, [
-        [X, Y + rad, X - k, Y + rad, X + k, Y + rad],
-        [X + rad, Y, X + rad, Y + k, X + rad, Y - k],
-        [X, Y - rad, X + k, Y - rad, X - k, Y - rad],
-        [X - rad, Y, X - rad, Y - k, X - rad, Y + k]
+        [Xc, Yc + rad, Xc - k, Yc + rad, Xc + k, Yc + rad],
+        [Xc + rad, Yc, Xc + rad, Yc + k, Xc + rad, Yc - k],
+        [Xc, Yc - rad, Xc + k, Yc - rad, Xc - k, Yc - rad],
+        [Xc - rad, Yc, Xc - rad, Yc - k, Xc - rad, Yc + k]
     ], reverse);
 }
 function styleFill(cp, col) {
@@ -1232,112 +1599,238 @@ function styleFill(cp, col) {
     p.fillColor = col;
     p.stroked = false;
 }
-
-// build ---------------------------------------------------------------
-var group = layer.groupItems.add();
-var label = current.payload.label.replace(/[\r\n]+/g, " ");
-if (label.length > 40) label = label.substr(0, 40) + "...";
-group.name = "QR - " + TYPES[ddType.selection.index].name + " - " + label;
-
-var qzPt = opt.quiet * m;
-var outerL = ox - qzPt, outerT = oy + qzPt, outerW = codePt + 2 * qzPt;
-
-if (opt.bgRGB) {
-    var bgRect = addPoly(group, [[outerL, outerT], [outerL + outerW, outerT], [outerL + outerW, outerT - outerW], [outerL, outerT - outerW]]);
-    bgRect.name = "QR background";
-    bgRect.filled = true;
-    bgRect.fillColor = makeColor(opt.bgRGB, false);
-    bgRect.stroked = false;
-}
-
-var codeColor = opt.codeRGB ? makeColor(opt.codeRGB, false) : makeColor(null, true);
-var eyesOwnColour = !!opt.eyeRGB;
-var eyesInGrid = opt.shape === "square" && opt.scale >= 1 && opt.eye === "square" && !eyesOwnColour;
-
-var cpCode = group.compoundPathItems.add();
-cpCode.name = "QR modules";
-
-var x, y, s = opt.scale, inset = m * (1 - s) / 2;
-var traced = opt.shape === "square" && s >= 1;
-// In styled modes the small alignment patterns are drawn solid (as mini eyes) so phones lock on reliably.
-var aligns = traced ? [] : activeAligns(q, grid);
-var drawGrid = [];
-for (y = 0; y < n; y++) {
-    drawGrid.push([]);
-    for (x = 0; x < n; x++) drawGrid[y].push(grid[y][x] && (eyesInGrid || !inFinder(x, y, n)) && !inAligns(aligns, x, y));
-}
-
-if (traced) {
-    var loops = QR.trace(drawGrid, n), li, lj, pts;
-    for (li = 0; li < loops.length; li++) {
-        pts = [];
-        for (lj = 0; lj < loops[li].length; lj++) pts.push(P(loops[li][lj][0], loops[li][lj][1]));
-        addPoly(cpCode, pts);
-    }
-} else {
-    for (y = 0; y < n; y++) {
-        for (x = 0; x < n; x++) {
-            if (!drawGrid[y][x]) continue;
-            var tl = P(x, y);
-            if (opt.shape === "dot") addCircle(cpCode, tl[0] + m / 2, tl[1] - m / 2, m * s / 2, false);
-            else if (opt.shape === "rounded") addRoundRect(cpCode, tl[0] + inset, tl[1] - inset, m * s, m * s, m * s * 0.35, false);
-            else addRoundRect(cpCode, tl[0] + inset, tl[1] - inset, m * s, m * s, 0, false);
-        }
-    }
-}
-
-var ai, ac;
-for (ai = 0; ai < aligns.length; ai++) {
-    ac = P(aligns[ai][0] + 0.5, aligns[ai][1] + 0.5);   // centre of the pattern
-    if (opt.eye === "circle") {
-        addCircle(cpCode, ac[0], ac[1], 2.5 * m, false);
-        addCircle(cpCode, ac[0], ac[1], 1.5 * m, true);
-        addCircle(cpCode, ac[0], ac[1], 0.5 * m, false);
-    } else {
-        var ar = opt.eye === "rounded";
-        addRoundRect(cpCode, ac[0] - 2.5 * m, ac[1] + 2.5 * m, 5 * m, 5 * m, ar ? 1.5 * m : 0, false);
-        addRoundRect(cpCode, ac[0] - 1.5 * m, ac[1] + 1.5 * m, 3 * m, 3 * m, ar ? 0.9 * m : 0, true);
-        addRoundRect(cpCode, ac[0] - 0.5 * m, ac[1] + 0.5 * m, m, m, ar ? 0.3 * m : 0, false);
-    }
-}
-
-if (!eyesInGrid) {
-    var cpEyes = eyesOwnColour ? group.compoundPathItems.add() : cpCode;
-    if (eyesOwnColour) cpEyes.name = "QR eyes";
-    var fo = finderOrigins(n), fi, e0;
-    for (fi = 0; fi < 3; fi++) {
-        e0 = P(fo[fi][0], fo[fi][1]);
-        if (opt.eye === "circle") {
-            addCircle(cpEyes, e0[0] + 3.5 * m, e0[1] - 3.5 * m, 3.5 * m, false);
-            addCircle(cpEyes, e0[0] + 3.5 * m, e0[1] - 3.5 * m, 2.5 * m, true);
-            addCircle(cpEyes, e0[0] + 3.5 * m, e0[1] - 3.5 * m, 1.5 * m, false);
-        } else {
-            var rr = opt.eye === "rounded";
-            addRoundRect(cpEyes, e0[0], e0[1], 7 * m, 7 * m, rr ? 2.2 * m : 0, false);
-            addRoundRect(cpEyes, e0[0] + m, e0[1] - m, 5 * m, 5 * m, rr ? 1.4 * m : 0, true);
-            addRoundRect(cpEyes, e0[0] + 2 * m, e0[1] - 2 * m, 3 * m, 3 * m, rr ? 0.9 * m : 0, false);
-        }
-    }
-    if (eyesOwnColour) styleFill(cpEyes, makeColor(opt.eyeRGB, false));
-}
-styleFill(cpCode, codeColor);
-
-if (opt.outline) {
-    var ol = addRoundRect(group, outerL, outerT, outerW, outerW, mm2pt(opt.radiusMm) / SF, false);
+function addOutline(parent, L, T, w, h, radiusMm) {
+    var ol = addRoundRect(parent, L, T, w, h, mm2pt(radiusMm) / SF, false);
     ol.name = "Cut outline";
     ol.filled = false;
     ol.stroked = true;
-    var green = new RGBColor(); green.red = 0; green.green = 255; green.blue = 0;
-    ol.strokeColor = green;
+    ol.strokeColor = greenRGB();
     ol.strokeWidth = 0.5 / SF;
+    return ol;
 }
 
-if (opt.fit && opt.deletePh) {
-    for (var pi = placeholders.length - 1; pi >= 0; pi--) { try { placeholders[pi].remove(); } catch (e) {} }
-}
-
+var lastGroup = null;
+if (current.mode === "qr") drawQR(); else drawBarcodes();
 doc.selection = null;
-group.selected = true;
+try { lastGroup.selected = true; } catch (eSel) {}
 app.redraw();
+
+// =====================================================================
+//  QR drawing
+// =====================================================================
+function drawQR() {
+    var q = current.q, opt = current.opt, grid = current.grid, n = q.size;
+    var codePt = mm2pt(opt.sizeMm) / SF;
+    var cx = viewCentre[0], cy = viewCentre[1];
+    var m = codePt / n;
+    var ox = cx - codePt / 2, oy = cy + codePt / 2;
+    function P(gx, gy) { return [ox + gx * m, oy - gy * m]; }
+
+    var group = layer.groupItems.add();
+    lastGroup = group;
+    var label = current.payload.label.replace(/[\r\n]+/g, " ");
+    if (label.length > 40) label = label.substr(0, 40) + "...";
+    group.name = "QR - " + TYPES[ddType.selection.index].name + " - " + label;
+
+    var qzPt = opt.quiet * m;
+    var outerL = ox - qzPt, outerT = oy + qzPt, outerW = codePt + 2 * qzPt;
+    if (opt.bgRGB) {
+        var bgRect = addRect(group, outerL, outerT, outerW, outerW);
+        bgRect.name = "QR background";
+        bgRect.filled = true;
+        bgRect.fillColor = makeColor(opt.bgRGB, false, false);
+        bgRect.stroked = false;
+    }
+
+    var codeColor = opt.codeRGB ? makeColor(opt.codeRGB, false, opt.laser) : makeColor(null, true, opt.laser);
+    var eyesOwnColour = !!opt.eyeRGB;
+    var eyesInGrid = opt.shape === "square" && opt.scale >= 1 && opt.eye === "square" && !eyesOwnColour;
+    var cpCode = group.compoundPathItems.add();
+    cpCode.name = "QR modules";
+
+    var x, y, s = opt.scale, inset = m * (1 - s) / 2;
+    var traced = opt.shape === "square" && s >= 1;
+    var aligns = traced ? [] : activeAligns(q, grid);
+    var drawGrid = [];
+    for (y = 0; y < n; y++) {
+        drawGrid.push([]);
+        for (x = 0; x < n; x++) drawGrid[y].push(grid[y][x] && (eyesInGrid || !inFinder(x, y, n)) && !inAligns(aligns, x, y));
+    }
+    if (traced) {
+        var loops = QR.trace(drawGrid, n), li, lj, pts;
+        for (li = 0; li < loops.length; li++) {
+            pts = [];
+            for (lj = 0; lj < loops[li].length; lj++) pts.push(P(loops[li][lj][0], loops[li][lj][1]));
+            addPoly(cpCode, pts);
+        }
+    } else {
+        for (y = 0; y < n; y++) {
+            for (x = 0; x < n; x++) {
+                if (!drawGrid[y][x]) continue;
+                var tl = P(x, y);
+                if (opt.shape === "dot") addCircle(cpCode, tl[0] + m / 2, tl[1] - m / 2, m * s / 2, false);
+                else if (opt.shape === "rounded") addRoundRect(cpCode, tl[0] + inset, tl[1] - inset, m * s, m * s, m * s * 0.35, false);
+                else addRoundRect(cpCode, tl[0] + inset, tl[1] - inset, m * s, m * s, 0, false);
+            }
+        }
+    }
+    var ai, ac;
+    for (ai = 0; ai < aligns.length; ai++) {
+        ac = P(aligns[ai][0] + 0.5, aligns[ai][1] + 0.5);
+        if (opt.eye === "circle") {
+            addCircle(cpCode, ac[0], ac[1], 2.5 * m, false);
+            addCircle(cpCode, ac[0], ac[1], 1.5 * m, true);
+            addCircle(cpCode, ac[0], ac[1], 0.5 * m, false);
+        } else {
+            var ar = opt.eye === "rounded";
+            addRoundRect(cpCode, ac[0] - 2.5 * m, ac[1] + 2.5 * m, 5 * m, 5 * m, ar ? 1.5 * m : 0, false);
+            addRoundRect(cpCode, ac[0] - 1.5 * m, ac[1] + 1.5 * m, 3 * m, 3 * m, ar ? 0.9 * m : 0, true);
+            addRoundRect(cpCode, ac[0] - 0.5 * m, ac[1] + 0.5 * m, m, m, ar ? 0.3 * m : 0, false);
+        }
+    }
+    if (!eyesInGrid) {
+        var cpEyes = eyesOwnColour ? group.compoundPathItems.add() : cpCode;
+        if (eyesOwnColour) cpEyes.name = "QR eyes";
+        var fo = finderOrigins(n), fi, e0;
+        for (fi = 0; fi < 3; fi++) {
+            e0 = P(fo[fi][0], fo[fi][1]);
+            if (opt.eye === "circle") {
+                addCircle(cpEyes, e0[0] + 3.5 * m, e0[1] - 3.5 * m, 3.5 * m, false);
+                addCircle(cpEyes, e0[0] + 3.5 * m, e0[1] - 3.5 * m, 2.5 * m, true);
+                addCircle(cpEyes, e0[0] + 3.5 * m, e0[1] - 3.5 * m, 1.5 * m, false);
+            } else {
+                var rr = opt.eye === "rounded";
+                addRoundRect(cpEyes, e0[0], e0[1], 7 * m, 7 * m, rr ? 2.2 * m : 0, false);
+                addRoundRect(cpEyes, e0[0] + m, e0[1] - m, 5 * m, 5 * m, rr ? 1.4 * m : 0, true);
+                addRoundRect(cpEyes, e0[0] + 2 * m, e0[1] - 2 * m, 3 * m, 3 * m, rr ? 0.9 * m : 0, false);
+            }
+        }
+        if (eyesOwnColour) styleFill(cpEyes, makeColor(opt.eyeRGB, false, false));
+    }
+    styleFill(cpCode, codeColor);
+    if (opt.outline) addOutline(group, outerL, outerT, outerW, outerW, opt.radiusMm);
+}
+
+// =====================================================================
+//  Barcode drawing
+// =====================================================================
+var _ocrb;   // undefined = not looked up yet, null = not installed
+function findOCRB() {
+    if (_ocrb !== undefined) return _ocrb;
+    _ocrb = null;
+    var names = ["OCRB", "OCR-B", "OCRBStd", "OCR-B-Regular", "OCRB-Regular", "OCR-B10BT-Regular", "OCRB10PitchBT-Regular", "OCRBStd-Regular", "OCR-B-10BT"], i;
+    for (i = 0; i < names.length; i++) {
+        try { _ocrb = app.textFonts.getByName(names[i]); if (_ocrb) return _ocrb; } catch (e) { _ocrb = null; }
+    }
+    try {
+        var tf = app.textFonts, n = tf.length, f;
+        for (i = 0; i < n; i++) {
+            f = tf[i];
+            if (/ocr[\s\-_]?b/i.test(f.name) || /ocr[\s\-_]?b/i.test(f.family)) { _ocrb = f; return _ocrb; }
+        }
+    } catch (e2) {}
+    return _ocrb;
+}
+function arialFont() {
+    var names = ["ArialMT", "Arial-Regular", "Arial"], i;
+    for (i = 0; i < names.length; i++) { try { return app.textFonts.getByName(names[i]); } catch (e) {} }
+    return null;
+}
+
+// Moves every path inside an outlined text group into a compound path (for laser files).
+function mergePathsInto(item, cp) {
+    var i;
+    if (item.typename === "PathItem") { item.move(cp, ElementPlacement.PLACEATEND); return; }
+    if (item.typename === "CompoundPathItem") {
+        for (i = item.pathItems.length - 1; i >= 0; i--) item.pathItems[i].move(cp, ElementPlacement.PLACEATEND);
+        try { item.remove(); } catch (e) {}
+        return;
+    }
+    if (item.typename === "GroupItem") {
+        for (i = item.pageItems.length - 1; i >= 0; i--) mergePathsInto(item.pageItems[i], cp);
+        try { if (item.pageItems.length === 0) item.remove(); } catch (e2) {}
+    }
+}
+
+// Draws one barcode with its top-left corner (quiet zones included) at L, T. Returns its group.
+function drawOneBarcodeAI(parent, Lay, L, T, Xpt, o, name) {
+    var grp = parent.groupItems.add();
+    grp.name = name;
+    var W = Lay.width * Xpt, H = Lay.height * Xpt, i, b;
+    if (o.bgRGB) {
+        var bg = addRect(grp, L, T, W, H);
+        bg.name = "Background";
+        bg.filled = true;
+        bg.fillColor = makeColor(o.bgRGB, false, false);
+        bg.stroked = false;
+    }
+    var col = o.barRGB ? makeColor(o.barRGB, false, o.laser) : makeColor(null, true, o.laser);
+    var cp = grp.compoundPathItems.add();
+    cp.name = "Bars";
+    var bwr = mm2pt(o.bwrMm) / SF;
+    for (i = 0; i < Lay.bars.length; i++) {
+        b = Lay.bars[i];
+        var bw = Math.max(b.w * Xpt - bwr, b.w * Xpt * 0.3);
+        addRect(cp, L + b.x * Xpt + (b.w * Xpt - bw) / 2, T - b.y0 * Xpt, bw, (b.y1 - b.y0) * Xpt);
+    }
+    styleFill(cp, col);
+
+    if (Lay.texts.length) {
+        var font = (o.font === "ocrb" ? findOCRB() : null) || arialFont();
+        var outlines = [], refH = 0, gb;
+        for (i = 0; i < Lay.texts.length; i++) {
+            var tf = grp.textFrames.add();
+            tf.contents = Lay.texts[i].ch;
+            var ca = tf.textRange.characterAttributes;
+            if (font) ca.textFont = font;
+            ca.size = 12 / SF;
+            ca.fillColor = col;
+            try { ca.strokeColor = new NoColor(); } catch (eNC) {}
+            var og = tf.createOutline();
+            outlines.push(og);
+            if (!Lay.texts[i].marker) {
+                gb = og.geometricBounds;
+                refH = Math.max(refH, gb[1] - gb[3]);
+            }
+        }
+        var targetH = 8.33 * Xpt, sc = refH > 0 ? targetH / refH * 100 : 100;
+        for (i = 0; i < outlines.length; i++) {
+            var t = Lay.texts[i], og2 = outlines[i];
+            var scI = t.marker ? sc * 0.7 : sc;   // the > marker is drawn a bit smaller so it stays inside the quiet zone
+            og2.resize(scI, scI, true, true, true, true, 100, Transformation.CENTER);
+            gb = og2.geometricBounds;
+            var cxT = L + t.cx * Xpt, bottomT = T - t.bottom * Xpt;
+            var dy = t.marker ? (bottomT + targetH / 2) - (gb[1] + gb[3]) / 2 : bottomT - gb[3];
+            og2.translate(cxT - (gb[0] + gb[2]) / 2, dy);
+            og2.name = t.marker ? "Quiet-zone marker" : "Digit " + t.ch;
+            if (o.laser) { try { mergePathsInto(og2, cp); } catch (eM) {} }
+        }
+        if (o.laser) styleFill(cp, col);
+    }
+    if (o.outline) addOutline(grp, L, T, W, H, o.radiusMm);
+    return grp;
+}
+
+function drawBarcodes() {
+    var o = current.opt, items = current.items, Xpt = mm2pt(X100 * current.mag) / SF;
+    var W = items[0].width * Xpt, H = items[0].height * Xpt, i;
+    if (!o.batch) {
+        lastGroup = drawOneBarcodeAI(layer, items[0], viewCentre[0] - W / 2, viewCentre[1] + H / 2, Xpt, o, "EAN-13 " + items[0].code);
+        return;
+    }
+    var cols = Math.min(o.cols, items.length), rows = Math.ceil(items.length / cols);
+    var gap = mm2pt(o.gapMm) / SF;
+    var gw = cols * W + (cols - 1) * gap, gh = rows * H + (rows - 1) * gap;
+    var L0 = viewCentre[0] - gw / 2, T0 = viewCentre[1] + gh / 2;
+    var outer = layer.groupItems.add();
+    outer.name = "Barcodes (" + items.length + ")";
+    for (i = 0; i < items.length; i++) {
+        var cI = i % cols, rI = Math.floor(i / cols);
+        var nm = o.nameEach ? items[i].code : "EAN-13";
+        var g = drawOneBarcodeAI(outer, items[i], L0 + cI * (W + gap), T0 - rI * (H + gap), Xpt, o, nm);
+        g.move(outer, ElementPlacement.PLACEATEND);   // keep reading order in the Layers panel
+    }
+    lastGroup = outer;
+}
 
 })();
